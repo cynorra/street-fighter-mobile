@@ -4,20 +4,65 @@ import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
     private GameView gameView;
+    private AdManager adManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        FrameLayout root = new FrameLayout(this);
+        root.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
         gameView = new GameView(this);
-        setContentView(gameView);
+        root.addView(gameView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        adManager = new AdManager(this);
+        adManager.initializeAndAttachBanner(root);
+
+        gameView.setAdListener(new GameView.AdListener() {
+            @Override
+            public void onCombatModeChanged(boolean inCombat) {
+                // Hide banner during active gameplay to comply with AdMob policies
+                adManager.setBannerVisible(!inCombat);
+            }
+
+            @Override
+            public boolean isRewardedAdReady() {
+                return adManager.isRewardedReady();
+            }
+
+            @Override
+            public void onRequestRewardedAd() {
+                adManager.showRewardedAd(new AdManager.RewardCallback() {
+                    @Override
+                    public void onRewardEarned(String rewardType, int rewardAmount) {
+                        gameView.grantAdReward(rewardAmount);
+                    }
+
+                    @Override
+                    public void onAdClosedOrUnavailable() {
+                        hideSystemUI();
+                    }
+                });
+            }
+        });
+
+        setContentView(root);
         hideSystemUI();
     }
 
@@ -25,6 +70,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideSystemUI();
+        if (adManager != null) {
+            adManager.onResume();
+        }
         if (gameView != null) {
             gameView.resumeGame();
         }
@@ -35,11 +83,17 @@ public class MainActivity extends Activity {
         if (gameView != null) {
             gameView.pauseGame();
         }
+        if (adManager != null) {
+            adManager.onPause();
+        }
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (adManager != null) {
+            adManager.onDestroy();
+        }
         if (gameView != null) {
             gameView.destroyGame();
         }

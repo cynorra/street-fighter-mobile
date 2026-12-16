@@ -26,8 +26,17 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         SURVIVAL
     }
 
+    public interface AdListener {
+        void onCombatModeChanged(boolean inCombat);
+        boolean isRewardedAdReady();
+        void onRequestRewardedAd();
+    }
+
     private final PlayerProgress progress;
     private final SoundEngine sound;
+    private AdListener adListener;
+    private float rewardToastTimer = 0f;
+    private String rewardToastText = "";
     private final ArenaRenderer arenaRenderer = new ArenaRenderer();
     private final CombatEffects effects = new CombatEffects();
     private final Random random = new Random();
@@ -101,6 +110,31 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         getHolder().addCallback(this);
         setFocusable(true);
+    }
+
+    public void setAdListener(AdListener listener) {
+        this.adListener = listener;
+        notifyBannerState();
+    }
+
+    public void grantAdReward(int rewardAmount) {
+        int bonus = 150 * Math.max(1, rewardAmount);
+        progress.addCoins(bonus);
+        sound.playVictory();
+        rewardToastText = "REWARD EARNED: +" + bonus + " COINS!";
+        rewardToastTimer = 2.6f;
+    }
+
+    private void setScreen(Screen newScreen) {
+        this.screen = newScreen;
+        notifyBannerState();
+    }
+
+    private void notifyBannerState() {
+        if (adListener != null) {
+            boolean inCombat = (screen == Screen.FIGHTING || screen == Screen.ROUND_OVER);
+            adListener.onCombatModeChanged(inCombat);
+        }
     }
 
     @Override
@@ -259,7 +293,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         player.resetForRound(viewW * 0.26f, groundY, 1);
         enemy.resetForRound(viewW * 0.74f, groundY, -1);
         roundTimer = 60f;
-        screen = Screen.FIGHTING;
+        setScreen(Screen.FIGHTING);
         showBanner((mode == GameMode.SURVIVAL ? "WAVE " + currentStage : "ROUND " + currentRound) + " - FIGHT!", Color.rgb(255, 214, 0), 1.35f);
         sound.playRoundBell();
     }
@@ -297,6 +331,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         gameTime += dt;
         if (shakeTimer > 0f) shakeTimer = Math.max(0f, shakeTimer - dt);
         if (bannerTimer > 0f) bannerTimer = Math.max(0f, bannerTimer - dt);
+        if (rewardToastTimer > 0f) rewardToastTimer = Math.max(0f, rewardToastTimer - dt);
 
         if (screen == Screen.FIGHTING) {
             if (hitstopTimer > 0f) {
@@ -393,7 +428,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
             sound.playKO();
             triggerShake(0.38f, 18f);
-            screen = Screen.ROUND_OVER;
+            setScreen(Screen.ROUND_OVER);
         }
     }
 
@@ -552,7 +587,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     private void finishMatch(boolean won) {
         playerWonMatch = won;
-        screen = Screen.MATCH_OVER;
+        setScreen(Screen.MATCH_OVER);
         if (won) {
             sound.playVictory();
             lastEarnedCoins = 75 + currentStage * 35 + (player.hp == player.maxHp ? 40 : 0);
@@ -767,7 +802,18 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         drawUpgradeRow(canvas, uiBtn1, "ATTACK POWER (+12%/LV)", progress.getAtkLevel(), Color.rgb(229, 57, 53));
         drawUpgradeRow(canvas, uiBtn2, "MAX HEALTH (+18 HP/LV)", progress.getHpLevel(), Color.rgb(67, 160, 71));
         drawUpgradeRow(canvas, uiBtn3, "SPECIAL CHARGE (+15%/LV)", progress.getEnergyLevel(), Color.rgb(0, 172, 193));
-        drawStyledButton(canvas, uiBtn4, "FIGHT NOW >", Color.rgb(255, 196, 0), Color.BLACK);
+        boolean adReady = (adListener != null && adListener.isRewardedAdReady());
+        drawStyledButton(canvas, uiBtn4, adReady ? "WATCH AD: +150 COINS" : "FREE COINS (LOADING AD)",
+                adReady ? Color.rgb(255, 196, 0) : Color.rgb(96, 108, 120),
+                adReady ? Color.BLACK : Color.WHITE);
+
+        if (rewardToastTimer > 0f) {
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setFakeBoldText(true);
+            paint.setTextSize(viewH * 0.045f);
+            paint.setColor(Color.rgb(0, 230, 118));
+            canvas.drawText(rewardToastText, viewW * 0.5f, viewH * 0.78f, paint);
+        }
     }
 
     private void drawUpgradeRow(Canvas canvas, RectF rect, String title, int level, int color) {
@@ -834,6 +880,18 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             drawStyledButton(canvas, uiBtn1, primaryBtn, Color.rgb(67, 160, 71), Color.WHITE);
             drawStyledButton(canvas, uiBtn2, "UPGRADE SHOP", Color.rgb(245, 124, 0), Color.WHITE);
             drawStyledButton(canvas, uiBtn3, "MAIN MENU", Color.rgb(55, 71, 79), Color.WHITE);
+            boolean adReady = (adListener != null && adListener.isRewardedAdReady());
+            drawStyledButton(canvas, uiBtn4, adReady ? "WATCH AD: +150 COINS" : "BONUS AD LOADING...",
+                    adReady ? Color.rgb(255, 196, 0) : Color.rgb(96, 108, 120),
+                    adReady ? Color.BLACK : Color.WHITE);
+
+            if (rewardToastTimer > 0f) {
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setFakeBoldText(true);
+                paint.setTextSize(viewH * 0.044f);
+                paint.setColor(Color.rgb(0, 230, 118));
+                canvas.drawText(rewardToastText, viewW * 0.5f, viewH * 0.78f, paint);
+            }
         }
     }
 
@@ -1026,7 +1084,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             if (btnBack.contains(tx, ty)) {
                 sound.playUiClick();
-                screen = Screen.MAIN_MENU;
+                setScreen(Screen.MAIN_MENU);
                 layoutRegions();
                 return;
             }
@@ -1075,11 +1133,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             } else if (uiBtn3.contains(tx, ty)) {
                 sound.playUiClick();
                 layoutRegions();
-                screen = Screen.FIGHTER_SELECT;
+                setScreen(Screen.FIGHTER_SELECT);
             } else if (uiBtn4.contains(tx, ty)) {
                 sound.playUiClick();
                 layoutRegions();
-                screen = Screen.SHOP;
+                setScreen(Screen.SHOP);
             } else if (uiBtnSound.contains(tx, ty)) {
                 progress.toggleSound();
                 sound.setEnabled(progress.isSoundEnabled());
@@ -1088,7 +1146,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         } else if (screen == Screen.FIGHTER_SELECT) {
             if (btnBack.contains(tx, ty)) {
                 sound.playUiClick();
-                screen = Screen.MAIN_MENU;
+                setScreen(Screen.MAIN_MENU);
                 return;
             }
             if (uiBtnArenaPrev.contains(tx, ty)) {
@@ -1115,7 +1173,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         } else if (screen == Screen.SHOP) {
             if (btnBack.contains(tx, ty)) {
                 sound.playUiClick();
-                screen = Screen.MAIN_MENU;
+                setScreen(Screen.MAIN_MENU);
             } else if (uiBtn1.contains(tx, ty)) {
                 if (progress.upgradeAtk()) sound.playVictory();
                 else sound.playUiClick();
@@ -1127,7 +1185,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 else sound.playUiClick();
             } else if (uiBtn4.contains(tx, ty)) {
                 sound.playUiClick();
-                startMode(GameMode.TOURNAMENT);
+                if (adListener != null) {
+                    adListener.onRequestRewardedAd();
+                }
             }
         } else if (screen == Screen.MATCH_OVER) {
             if (uiBtn1.contains(tx, ty)) {
@@ -1143,11 +1203,16 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             } else if (uiBtn2.contains(tx, ty)) {
                 sound.playUiClick();
                 layoutRegions();
-                screen = Screen.SHOP;
+                setScreen(Screen.SHOP);
             } else if (uiBtn3.contains(tx, ty)) {
                 sound.playUiClick();
                 layoutRegions();
-                screen = Screen.MAIN_MENU;
+                setScreen(Screen.MAIN_MENU);
+            } else if (uiBtn4.contains(tx, ty)) {
+                sound.playUiClick();
+                if (adListener != null) {
+                    adListener.onRequestRewardedAd();
+                }
             }
         }
     }
