@@ -53,6 +53,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private int bannerColor = Color.YELLOW;
 
     private float hitstopTimer = 0f;
+    private float koSlowMoTimer = 0f;
     private float shakeTimer = 0f;
     private float shakeIntensity = 0f;
     private boolean playerWonMatch = false;
@@ -60,6 +61,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
     private Fighter player;
     private Fighter enemy;
+    private final Fighter[] previewFighters = new Fighter[FighterProfile.ROSTER.length];
     private float aiDecisionTimer = 0f;
     private float aiMoveDir = 0f;
     private boolean aiBlocking = false;
@@ -94,6 +96,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         progress = new PlayerProgress(context);
         sound = new SoundEngine();
         sound.setEnabled(progress.isSoundEnabled());
+        for (int i = 0; i < FighterProfile.ROSTER.length; i++) {
+            previewFighters[i] = new Fighter(FighterProfile.ROSTER[i], true, 0f, 0f, 1, 1f, 0, 1f);
+        }
         getHolder().addCallback(this);
         setFocusable(true);
     }
@@ -250,6 +255,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         holdLeft = false;
         holdRight = false;
         holdBlock = false;
+        koSlowMoTimer = 0f;
         player.resetForRound(viewW * 0.26f, groundY, 1);
         enemy.resetForRound(viewW * 0.74f, groundY, -1);
         roundTimer = 60f;
@@ -299,9 +305,16 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
             updateFighting(dt);
         } else if (screen == Screen.ROUND_OVER) {
-            effects.update(dt, viewW);
-            player.update(dt, groundY, 64f, viewW - 64f, enemy.x);
-            enemy.update(dt, groundY, 64f, viewW - 64f, player.x);
+            float simDt = dt;
+            if (koSlowMoTimer > 0f) {
+                koSlowMoTimer = Math.max(0f, koSlowMoTimer - dt);
+                simDt = dt * 0.22f;
+            }
+            effects.update(simDt, viewW);
+            player.update(simDt, groundY, 64f, viewW - 64f, enemy.x);
+            enemy.update(simDt, groundY, 64f, viewW - 64f, player.x);
+            if (player.justLanded) effects.spawnGroundDust(player.x, groundY, 10);
+            if (enemy.justLanded) effects.spawnGroundDust(enemy.x, groundY, 10);
             if (bannerTimer <= 0f) {
                 int neededWins = (mode == GameMode.SURVIVAL) ? 1 : 2;
                 if (playerRoundWins >= neededWins || enemyRoundWins >= neededWins) {
@@ -332,6 +345,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         // Update fighters
         player.update(dt, groundY, 64f, viewW - 64f, enemy.x);
         enemy.update(dt, groundY, 64f, viewW - 64f, player.x);
+        if (player.justLanded) effects.spawnGroundDust(player.x, groundY, 8);
+        if (enemy.justLanded) effects.spawnGroundDust(enemy.x, groundY, 8);
 
         // Prevent fighters from overlapping completely
         float dx = enemy.x - player.x;
@@ -363,13 +378,21 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             }
             if (playerWonRound) {
                 playerRoundWins++;
-                showBanner(enemy.hp <= 0 ? "K.O.! ROUND WON!" : "TIME UP - YOU WIN!", Color.rgb(0, 230, 118), 2.1f);
+                showBanner(enemy.hp <= 0 ? "K.O.! ROUND WON!" : "TIME UP - YOU WIN!", Color.rgb(0, 230, 118), 2.3f);
             } else {
                 enemyRoundWins++;
-                showBanner(player.hp <= 0 ? "K.O.! DEFEATED!" : "TIME UP - DEFEAT!", Color.rgb(255, 82, 82), 2.1f);
+                showBanner(player.hp <= 0 ? "K.O.! DEFEATED!" : "TIME UP - DEFEAT!", Color.rgb(255, 82, 82), 2.3f);
+            }
+            if (enemy.hp <= 0 || player.hp <= 0) {
+                Fighter koTarget = (enemy.hp <= 0) ? enemy : player;
+                koSlowMoTimer = 1.35f;
+                effects.triggerScreenFlash(Color.rgb(255, 220, 120), 0.32f);
+                effects.spawnShockwave(koTarget.x, koTarget.y - 95f, 240f, 16f, 0.55f, Color.rgb(255, 214, 0));
+                effects.spawnShockwave(koTarget.x, koTarget.y - 95f, 170f, 10f, 0.42f, Color.rgb(255, 64, 64));
+                effects.spawnHitSparks(koTarget.x, koTarget.y - 95f, Color.rgb(255, 214, 0), 28);
             }
             sound.playKO();
-            triggerShake(0.32f, 16f);
+            triggerShake(0.38f, 18f);
             screen = Screen.ROUND_OVER;
         }
     }
@@ -419,8 +442,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private void triggerSpecial(Fighter f) {
         if (!f.startSpecial()) return;
         sound.playSpecial();
-        triggerShake(0.18f, 10f);
-        effects.spawnFloatingText(f.profile.specialName + "!", f.x, f.y - Fighter.BODY_HEIGHT - 30f, f.profile.accentColor, 32f);
+        triggerShake(0.22f, 12f);
+        effects.triggerScreenFlash(f.profile.accentColor, 0.22f);
+        effects.spawnShockwave(f.x, f.y - 105f, 165f, 12f, 0.35f, f.profile.accentColor);
+        effects.spawnGroundDust(f.x, groundY, 10);
+        effects.spawnFloatingText(f.profile.specialName + "!", f.x, f.y - Fighter.BODY_HEIGHT - 30f, f.profile.accentColor, 34f);
 
         int specDamage = Math.round(f.profile.baseAttack * 2.15f * f.attackMultiplier);
         if (f.profile.specialType == FighterProfile.SpecialType.ENERGY_WAVE
@@ -486,11 +512,14 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
             if (isCrit || attacker.comboStep == 3 || attacker.state == Fighter.State.SPECIAL) {
                 sound.playHeavyHit();
-                hitstopTimer = 0.045f;
-                triggerShake(0.16f, 11f);
+                hitstopTimer = 0.048f;
+                triggerShake(0.18f, 12f);
+                effects.spawnShockwave(impactX, impactY, 120f, 10f, 0.28f, isCrit ? Color.rgb(255, 214, 0) : attacker.profile.accentColor);
+                effects.spawnSlashArc(impactX, impactY, attacker.facing, isCrit ? Color.rgb(255, 214, 0) : attacker.profile.accentColor, true);
             } else {
                 sound.playPunch();
                 triggerShake(0.08f, 5f);
+                effects.spawnSlashArc(impactX, impactY, attacker.facing, attacker.profile.accentColor, false);
             }
 
             effects.spawnHitSparks(impactX, impactY, attacker.profile.accentColor, isCrit ? 18 : 11);
@@ -596,8 +625,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private void drawMainMenu(Canvas canvas) {
         // Dark translucent overlay for crisp contrast
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.argb(120, 8, 10, 20));
+        paint.setColor(Color.argb(115, 8, 10, 20));
         canvas.drawRect(0, 0, viewW, viewH, paint);
+
+        // Live animated preview of selected fighter on the left side of the menu
+        float previewScale = Math.min(viewW / 1280f, viewH / 720f) * 1.05f;
+        previewFighters[progress.getSelectedFighter()].drawPreview(canvas, viewW * 0.10f, groundY + 18f, previewScale, gameTime);
 
         // Title
         paint.setTextAlign(Paint.Align.CENTER);
@@ -754,6 +787,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         if (player != null) player.draw(canvas, scale);
         if (enemy != null) enemy.draw(canvas, scale);
         effects.draw(canvas);
+        effects.drawScreenOverlay(canvas, viewW, viewH, koSlowMoTimer > 0f, gameTime);
 
         drawHud(canvas);
         if (screen == Screen.FIGHTING) {
@@ -997,7 +1031,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 return;
             }
             if (btnJump.contains(tx, ty)) {
-                player.jump(groundY);
+                if (player.jump(groundY)) {
+                    effects.spawnGroundDust(player.x, groundY, 7);
+                }
             } else if (btnPunch.contains(tx, ty)) {
                 if (player.startPunch()) sound.playPunch();
             } else if (btnKick.contains(tx, ty)) {
