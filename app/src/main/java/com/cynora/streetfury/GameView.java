@@ -37,7 +37,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private AdListener adListener;
     private float rewardToastTimer = 0f;
     private String rewardToastText = "";
-    private final ArenaRenderer arenaRenderer = new ArenaRenderer();
+    private final ArenaRenderer arenaRenderer;
     private final CombatEffects effects = new CombatEffects();
     private final Random random = new Random();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -96,17 +96,17 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private final RectF uiBtnSound = new RectF();
     private final RectF uiBtnArenaPrev = new RectF();
     private final RectF uiBtnArenaNext = new RectF();
-    private final RectF[] fighterCards = new RectF[] {
-            new RectF(), new RectF(), new RectF(), new RectF()
-    };
+    private final RectF[] fighterCards = new RectF[FighterProfile.ROSTER.length];
 
     public GameView(Context context) {
         super(context);
         progress = new PlayerProgress(context);
         sound = new SoundEngine();
+        arenaRenderer = new ArenaRenderer(context);
         sound.setEnabled(progress.isSoundEnabled());
         for (int i = 0; i < FighterProfile.ROSTER.length; i++) {
-            previewFighters[i] = new Fighter(FighterProfile.ROSTER[i], true, 0f, 0f, 1, 1f, 0, 1f);
+            fighterCards[i] = new RectF();
+            previewFighters[i] = new Fighter(context, FighterProfile.ROSTER[i], true, 0f, 0f, 1, 1f, 0, 1f);
         }
         getHolder().addCallback(this);
         setFocusable(true);
@@ -221,19 +221,23 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         uiBtn4.set(cx + pad, startY + bh + gap, cx + bw + pad, startY + bh * 2 + gap);
         uiBtnSound.set(viewW - pad - viewW * 0.13f, pad, viewW - pad, pad + viewH * 0.08f);
 
-        // Fighter select cards
-        float cardGap = viewW * 0.02f;
-        float cardW = (viewW - pad * 2f - cardGap * 3f) / 4f;
-        float cardTop = viewH * 0.22f;
-        float cardBot = viewH * 0.72f;
-        for (int i = 0; i < 4; i++) {
-            float x0 = pad + i * (cardW + cardGap);
-            fighterCards[i].set(x0, cardTop, x0 + cardW, cardBot);
+        // Fighter select cards (3 columns x 2 rows for 6 fighters)
+        float cardGapX = viewW * 0.018f;
+        float cardGapY = viewH * 0.025f;
+        float cardW = (viewW - pad * 2f - cardGapX * 2f) / 3f;
+        float cardH = viewH * 0.275f;
+        float cardStartY = viewH * 0.16f;
+        for (int i = 0; i < fighterCards.length; i++) {
+            int col = i % 3;
+            int row = i / 3;
+            float x0 = pad + col * (cardW + cardGapX);
+            float y0 = cardStartY + row * (cardH + cardGapY);
+            fighterCards[i].set(x0, y0, x0 + cardW, y0 + cardH);
         }
 
-        // Arena switcher arrows at bottom of Fighter Select
-        uiBtnArenaPrev.set(cx - viewW * 0.24f, viewH * 0.78f, cx - viewW * 0.15f, viewH * 0.88f);
-        uiBtnArenaNext.set(cx + viewW * 0.15f, viewH * 0.78f, cx + viewW * 0.24f, viewH * 0.88f);
+        // Arena switcher arrows at bottom of Fighter Select (above AdMob banner)
+        uiBtnArenaPrev.set(cx - viewW * 0.24f, viewH * 0.75f, cx - viewW * 0.16f, viewH * 0.84f);
+        uiBtnArenaNext.set(cx + viewW * 0.16f, viewH * 0.75f, cx + viewW * 0.24f, viewH * 0.84f);
     }
 
     private void startMode(GameMode selectedMode) {
@@ -252,15 +256,16 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         int enemyId = (mode == GameMode.TOURNAMENT)
                 ? (currentStage - 1) % FighterProfile.ROSTER.length
                 : (currentStage + progress.getSelectedFighter()) % FighterProfile.ROSTER.length;
-        if (enemyId == pProf.id && currentStage < 4) {
+        if (enemyId == pProf.id && currentStage < FighterProfile.ROSTER.length) {
             enemyId = (enemyId + 1) % FighterProfile.ROSTER.length;
         }
         FighterProfile eProf = FighterProfile.getById(enemyId);
 
-        float enemyScale = 0.88f + currentStage * 0.10f;
+        float enemyScale = 0.88f + currentStage * 0.09f;
         int enemyBonusHp = (currentStage - 1) * 18;
 
         player = new Fighter(
+                getContext(),
                 pProf,
                 true,
                 viewW * 0.26f,
@@ -271,6 +276,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 progress.getEnergyChargeMultiplier()
         );
         enemy = new Fighter(
+                getContext(),
                 eProf,
                 false,
                 viewW * 0.74f,
@@ -594,7 +600,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             progress.addCoins(lastEarnedCoins);
             if (mode == GameMode.SURVIVAL) {
                 progress.recordWave(currentStage);
-            } else if (currentStage >= 4) {
+            } else if (currentStage >= FighterProfile.ROSTER.length) {
                 progress.incrementTournamentWins();
             }
         } else {
@@ -736,39 +742,40 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             paint.setStyle(Paint.Style.FILL);
 
             float cx = r.centerX();
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setFakeBoldText(true);
-            paint.setTextSize(viewH * 0.044f);
-            paint.setColor(f.accentColor);
-            canvas.drawText(f.name, cx, r.top + viewH * 0.065f, paint);
+            // Live animated real sprite preview on left half of each card
+            float cardSpriteScale = Math.min(r.height() / 300f, 0.78f);
+            previewFighters[i].drawPreview(canvas, r.left + r.width() * 0.24f, r.bottom - 14f, cardSpriteScale, gameTime + i * 0.4f);
 
-            paint.setFakeBoldText(false);
-            paint.setTextSize(viewH * 0.028f);
-            paint.setColor(Color.LTGRAY);
-            canvas.drawText(f.title, cx, r.top + viewH * 0.105f, paint);
-
-            // Stat bars
-            drawMiniStatBar(canvas, r.left + 16f, r.top + viewH * 0.145f, r.width() - 32f, "HP", f.baseHp / 180f, Color.rgb(76, 175, 80));
-            drawMiniStatBar(canvas, r.left + 16f, r.top + viewH * 0.215f, r.width() - 32f, "ATK", f.baseAttack / 22f, Color.rgb(244, 67, 54));
-            drawMiniStatBar(canvas, r.left + 16f, r.top + viewH * 0.285f, r.width() - 32f, "SPD", f.moveSpeed / 520f, Color.rgb(0, 229, 255));
-
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(viewH * 0.026f);
-            paint.setColor(Color.rgb(255, 214, 0));
-            canvas.drawText("SPECIAL: " + f.specialName, cx, r.bottom - viewH * 0.095f, paint);
-
-            // Status footer
+            float infoX = r.left + r.width() * 0.46f;
+            float infoW = r.width() * 0.48f;
+            paint.setTextAlign(Paint.Align.LEFT);
             paint.setFakeBoldText(true);
             paint.setTextSize(viewH * 0.032f);
+            paint.setColor(f.accentColor);
+            canvas.drawText(f.name, infoX, r.top + r.height() * 0.20f, paint);
+
+            paint.setFakeBoldText(false);
+            paint.setTextSize(viewH * 0.021f);
+            paint.setColor(Color.LTGRAY);
+            canvas.drawText(f.title, infoX, r.top + r.height() * 0.34f, paint);
+
+            // Compact stat bars
+            drawMiniStatBar(canvas, infoX, r.top + r.height() * 0.48f, infoW, "HP", f.baseHp / 190f, Color.rgb(76, 175, 80));
+            drawMiniStatBar(canvas, infoX, r.top + r.height() * 0.67f, infoW, "ATK", f.baseAttack / 24f, Color.rgb(244, 67, 54));
+
+            // Status footer
+            paint.setTextAlign(Paint.Align.LEFT);
+            paint.setFakeBoldText(true);
+            paint.setTextSize(viewH * 0.025f);
             if (selected) {
                 paint.setColor(Color.rgb(0, 230, 118));
-                canvas.drawText("SELECTED", cx, r.bottom - viewH * 0.035f, paint);
+                canvas.drawText("SEÇİLİ ✓", infoX, r.bottom - r.height() * 0.08f, paint);
             } else if (unlocked) {
                 paint.setColor(Color.WHITE);
-                canvas.drawText("TAP TO SELECT", cx, r.bottom - viewH * 0.035f, paint);
+                canvas.drawText("SEÇMEK İÇİN DOKUN", infoX, r.bottom - r.height() * 0.08f, paint);
             } else {
                 paint.setColor(Color.rgb(255, 171, 64));
-                canvas.drawText("UNLOCK (" + f.unlockCost + " C)", cx, r.bottom - viewH * 0.035f, paint);
+                canvas.drawText("AÇ (" + f.unlockCost + " COIN)", infoX, r.bottom - r.height() * 0.08f, paint);
             }
         }
 
@@ -777,9 +784,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         drawStyledButton(canvas, uiBtnArenaNext, ">", Color.rgb(55, 71, 79), Color.WHITE);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setFakeBoldText(true);
-        paint.setTextSize(viewH * 0.042f);
+        paint.setTextSize(viewH * 0.040f);
         paint.setColor(Color.WHITE);
-        canvas.drawText("ARENA: " + ArenaRenderer.ARENA_NAMES[progress.getSelectedArena()], viewW * 0.5f, viewH * 0.845f, paint);
+        canvas.drawText("ARENA: " + ArenaRenderer.ARENA_NAMES[progress.getSelectedArena()], viewW * 0.5f, viewH * 0.81f, paint);
     }
 
     private void drawShop(Canvas canvas) {
@@ -866,7 +873,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             paint.setTextSize(viewH * 0.095f);
             paint.setColor(playerWonMatch ? Color.rgb(0, 230, 118) : Color.rgb(255, 82, 82));
             String headline = playerWonMatch
-                    ? (mode == GameMode.TOURNAMENT && currentStage >= 4 ? "CHAMPION!" : "VICTORY!")
+                    ? (mode == GameMode.TOURNAMENT && currentStage >= FighterProfile.ROSTER.length ? "CHAMPION!" : "VICTORY!")
                     : "KNOCKED OUT";
             canvas.drawText(headline, viewW * 0.5f, viewH * 0.25f, paint);
 
@@ -875,7 +882,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             canvas.drawText("REWARD: +" + lastEarnedCoins + " COINS   |   TOTAL: " + progress.getCoins(), viewW * 0.5f, viewH * 0.34f, paint);
 
             String primaryBtn = playerWonMatch
-                    ? (mode == GameMode.TOURNAMENT && currentStage >= 4 ? "NEW TOURNAMENT" : "NEXT STAGE >")
+                    ? (mode == GameMode.TOURNAMENT && currentStage >= FighterProfile.ROSTER.length ? "NEW TOURNAMENT" : "NEXT STAGE >")
                     : "RETRY MATCH";
             drawStyledButton(canvas, uiBtn1, primaryBtn, Color.rgb(67, 160, 71), Color.WHITE);
             drawStyledButton(canvas, uiBtn2, "UPGRADE SHOP", Color.rgb(245, 124, 0), Color.WHITE);
@@ -918,7 +925,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         paint.setColor(Color.rgb(255, 214, 0));
         String stageLabel = (mode == GameMode.SURVIVAL)
                 ? "WAVE " + currentStage
-                : "STAGE " + currentStage + "/4  •  R" + currentRound;
+                : "STAGE " + currentStage + "/" + FighterProfile.ROSTER.length + "  •  R" + currentRound;
         canvas.drawText(stageLabel, viewW * 0.5f, top + barH + viewH * 0.062f, paint);
 
         // Round win dots
@@ -1193,7 +1200,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             if (uiBtn1.contains(tx, ty)) {
                 sound.playUiClick();
                 if (playerWonMatch) {
-                    if (mode == GameMode.TOURNAMENT && currentStage >= 4) {
+                    if (mode == GameMode.TOURNAMENT && currentStage >= FighterProfile.ROSTER.length) {
                         currentStage = 1;
                     } else {
                         currentStage++;

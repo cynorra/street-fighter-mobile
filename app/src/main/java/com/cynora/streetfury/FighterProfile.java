@@ -11,6 +11,7 @@ public class FighterProfile {
     }
 
     public final int id;
+    public final String spriteKey;
     public final String name;
     public final String title;
     public final String specialName;
@@ -23,13 +24,11 @@ public class FighterProfile {
     public final int unlockCost;
 
     public final int primaryColor;
-    public final int secondaryColor;
     public final int accentColor;
-    public final int skinColor;
-    public final int hairColor;
 
     public FighterProfile(
             int id,
+            String spriteKey,
             String name,
             String title,
             String specialName,
@@ -41,12 +40,10 @@ public class FighterProfile {
             float critChance,
             int unlockCost,
             int primaryColor,
-            int secondaryColor,
-            int accentColor,
-            int skinColor,
-            int hairColor
+            int accentColor
     ) {
         this.id = id;
+        this.spriteKey = spriteKey;
         this.name = name;
         this.title = title;
         this.specialName = specialName;
@@ -58,84 +55,105 @@ public class FighterProfile {
         this.critChance = critChance;
         this.unlockCost = unlockCost;
         this.primaryColor = primaryColor;
-        this.secondaryColor = secondaryColor;
         this.accentColor = accentColor;
-        this.skinColor = skinColor;
-        this.hairColor = hairColor;
     }
 
     public static final FighterProfile[] ROSTER = new FighterProfile[] {
             new FighterProfile(
                     0,
-                    "KAZE",
-                    "Neon Striker",
-                    "PLASMA WAVE",
+                    "cemo",
+                    "CEMO",
+                    "Mahalle Kahramanı",
+                    "SOKAK ÖFKESİ",
                     SpecialType.ENERGY_WAVE,
-                    120,
-                    14,
-                    430f,
-                    1.05f,
-                    0.15f,
+                    130,
+                    15,
+                    445f,
+                    1.08f,
+                    0.16f,
                     0,
                     Color.rgb(25, 118, 210),
-                    Color.rgb(18, 24, 38),
-                    Color.rgb(0, 229, 255),
-                    Color.rgb(238, 194, 158),
-                    Color.rgb(24, 28, 36)
+                    Color.rgb(0, 229, 255)
             ),
             new FighterProfile(
                     1,
-                    "DEMIR",
-                    "Iron Brawler",
-                    "QUAKE SLAM",
+                    "cemo_bat",
+                    "SOPALI CEMO",
+                    "Sopa Ustası",
+                    "SERT DARBE",
                     SpecialType.GROUND_SLAM,
-                    155,
+                    150,
                     18,
-                    365f,
-                    0.90f,
-                    0.12f,
+                    415f,
+                    0.98f,
+                    0.18f,
                     0,
-                    Color.rgb(183, 28, 28),
-                    Color.rgb(55, 71, 79),
-                    Color.rgb(255, 145, 0),
-                    Color.rgb(218, 166, 128),
-                    Color.rgb(42, 32, 26)
+                    Color.rgb(230, 81, 0),
+                    Color.rgb(255, 171, 64)
             ),
             new FighterProfile(
                     2,
-                    "AYLIN",
-                    "Shadow Blade",
-                    "PHANTOM DASH",
-                    SpecialType.PHANTOM_DASH,
-                    110,
-                    15,
-                    505f,
-                    1.25f,
-                    0.28f,
-                    250,
-                    Color.rgb(123, 31, 162),
-                    Color.rgb(26, 18, 38),
-                    Color.rgb(255, 64, 129),
-                    Color.rgb(244, 206, 178),
-                    Color.rgb(245, 245, 255)
+                    "kabadayi_riza",
+                    "KABADAYI RIZA",
+                    "Eski Toprak",
+                    "DEPREM YUMRUĞU",
+                    SpecialType.GROUND_SLAM,
+                    165,
+                    19,
+                    385f,
+                    0.94f,
+                    0.15f,
+                    200,
+                    Color.rgb(183, 28, 28),
+                    Color.rgb(255, 138, 101)
             ),
             new FighterProfile(
                     3,
-                    "VOLKAN",
-                    "Inferno Boss",
-                    "FLAME VORTEX",
+                    "diva_sevim",
+                    "DİVA SEVİM",
+                    "Gölge Kraliçe",
+                    "GÖLGE HÜCUMU",
+                    SpecialType.PHANTOM_DASH,
+                    120,
+                    16,
+                    510f,
+                    1.25f,
+                    0.28f,
+                    300,
+                    Color.rgb(142, 36, 170),
+                    Color.rgb(255, 64, 129)
+            ),
+            new FighterProfile(
+                    4,
+                    "donerci_kemal",
+                    "DÖNERCİ KEMAL",
+                    "Usta Bıçak",
+                    "ATEŞ FIRTINASI",
                     SpecialType.FLAME_TORNADO,
-                    170,
+                    160,
                     20,
-                    420f,
-                    1.08f,
+                    410f,
+                    1.04f,
                     0.22f,
-                    500,
-                    Color.rgb(230, 81, 0),
-                    Color.rgb(33, 21, 18),
-                    Color.rgb(255, 214, 0),
-                    Color.rgb(205, 150, 114),
-                    Color.rgb(255, 87, 34)
+                    400,
+                    Color.rgb(216, 67, 21),
+                    Color.rgb(255, 214, 0)
+            ),
+            new FighterProfile(
+                    5,
+                    "patron",
+                    "PATRON",
+                    "Yeraltı Lideri",
+                    "NİHAİ HÜKÜM",
+                    SpecialType.FLAME_TORNADO,
+                    185,
+                    22,
+                    430f,
+                    1.10f,
+                    0.25f,
+                    550,
+                    Color.rgb(40, 53, 147),
+                    Color.rgb(255, 215, 64)
             )
     };
 

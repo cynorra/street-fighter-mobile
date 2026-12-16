@@ -1,9 +1,9 @@
 package com.cynora.streetfury;
 
+import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 
 public class Fighter {
@@ -22,12 +22,13 @@ public class Fighter {
     private static class GhostPose {
         float x, y, life, maxLife;
         int facing;
-        State state;
-        float progress;
+        String anim;
+        int frame;
     }
 
     public final FighterProfile profile;
     public final boolean isPlayer;
+    private final SpriteAtlas atlas;
 
     public float x;
     public float y;
@@ -54,8 +55,9 @@ public class Fighter {
     public float flashTimer = 0f;
     public boolean justLanded = false;
 
-    public static final float BODY_WIDTH = 74f;
-    public static final float BODY_HEIGHT = 178f;
+    public static final float BODY_WIDTH = 92f;
+    public static final float BODY_HEIGHT = 215f;
+    private static final float SPRITE_BASE_SIZE = 285f;
     private static final float GRAVITY = 2150f;
     private static final float JUMP_VELOCITY = -880f;
 
@@ -64,10 +66,10 @@ public class Fighter {
     private float ghostSpawnTimer = 0f;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path path = new Path();
     private final RectF tempRect = new RectF();
 
     public Fighter(
+            Context context,
             FighterProfile profile,
             boolean isPlayer,
             float startX,
@@ -79,6 +81,7 @@ public class Fighter {
     ) {
         this.profile = profile;
         this.isPlayer = isPlayer;
+        this.atlas = SpriteAtlas.load(context, profile.spriteKey);
         this.x = startX;
         this.y = groundY;
         this.facing = facing;
@@ -156,11 +159,11 @@ public class Fighter {
         if (isActionLocked() || state == State.BLOCK) return false;
         state = State.PUNCH;
         stateTimer = 0f;
-        stateDuration = 0.28f / profile.attackSpeed;
+        stateDuration = 0.34f / profile.attackSpeed;
         hitDelivered = false;
         comboStep = (comboResetTimer > 0f) ? Math.min(3, comboStep + 1) : 1;
-        comboResetTimer = 0.72f;
-        vx = facing * (comboStep == 3 ? 190f : 120f);
+        comboResetTimer = 0.78f;
+        vx = facing * (comboStep == 3 ? 210f : 130f);
         return true;
     }
 
@@ -168,11 +171,11 @@ public class Fighter {
         if (isActionLocked() || state == State.BLOCK) return false;
         state = State.KICK;
         stateTimer = 0f;
-        stateDuration = 0.36f / profile.attackSpeed;
+        stateDuration = 0.42f / profile.attackSpeed;
         hitDelivered = false;
         comboStep = (comboResetTimer > 0f) ? Math.min(3, comboStep + 1) : 1;
-        comboResetTimer = 0.78f;
-        vx = facing * 165f;
+        comboResetTimer = 0.82f;
+        vx = facing * 175f;
         return true;
     }
 
@@ -181,9 +184,9 @@ public class Fighter {
         energy = 0f;
         state = State.SPECIAL;
         stateTimer = 0f;
-        stateDuration = 0.54f;
+        stateDuration = 0.65f;
         hitDelivered = false;
-        vx = (profile.specialType == FighterProfile.SpecialType.PHANTOM_DASH) ? facing * 820f : facing * 90f;
+        vx = (profile.specialType == FighterProfile.SpecialType.PHANTOM_DASH) ? facing * 820f : facing * 95f;
         return true;
     }
 
@@ -197,21 +200,21 @@ public class Fighter {
         boolean blocked = canBeBlocked && state == State.BLOCK;
         int finalDamage = blocked ? Math.max(1, Math.round(rawDamage * 0.22f)) : rawDamage;
         hp = Math.max(0, hp - finalDamage);
-        flashTimer = 0.15f;
+        flashTimer = 0.14f;
 
         if (hp <= 0) {
             state = State.KO;
             stateTimer = 0f;
-            stateDuration = 2.5f;
-            vx = knockbackX * 1.45f;
-            vy = -420f;
+            stateDuration = 1.15f;
+            vx = knockbackX * 1.25f;
+            vy = -340f;
         } else if (blocked) {
             vx = knockbackX * 0.35f;
             addEnergy(6f);
         } else {
             state = State.HURT;
             stateTimer = 0f;
-            stateDuration = 0.24f;
+            stateDuration = 0.26f;
             vx = knockbackX;
             addEnergy(10f);
         }
@@ -236,35 +239,31 @@ public class Fighter {
                 || (state == State.PUNCH && comboStep == 3)
                 || (state == State.KICK && comboStep == 3)
                 || Math.abs(vx) > 540f;
-        if (shouldTrail) {
+        if (shouldTrail && atlas != null) {
             ghostSpawnTimer -= dt;
             if (ghostSpawnTimer <= 0f) {
-                ghostSpawnTimer = 0.042f;
+                ghostSpawnTimer = 0.045f;
                 GhostPose g = ghosts[ghostIndex];
                 ghostIndex = (ghostIndex + 1) % ghosts.length;
                 g.x = x;
                 g.y = y;
                 g.facing = facing;
-                g.state = state;
-                g.progress = (stateDuration > 0f) ? Math.min(1f, stateTimer / stateDuration) : 0f;
+                g.anim = getAnimName(state);
+                g.frame = getCurrentFrame(g.anim);
                 g.maxLife = 0.22f;
                 g.life = g.maxLife;
             }
         }
 
-        // Smooth trailing HP bar
         if (displayHp > hp) {
             displayHp = Math.max(hp, displayHp - dt * maxHp * 0.65f);
         } else {
             displayHp = hp;
         }
 
-        // Passive energy regen
         addEnergy(dt * 3.5f);
 
         boolean wasAirborne = y < groundY - 2f;
-
-        // Physics
         x += vx * dt;
         y += vy * dt;
 
@@ -281,7 +280,6 @@ public class Fighter {
             }
         }
 
-        // Friction
         if (state == State.PUNCH || state == State.KICK || state == State.HURT || state == State.KO) {
             vx *= (float) Math.pow(0.08, dt);
         } else if (state == State.SPECIAL && profile.specialType != FighterProfile.SpecialType.PHANTOM_DASH) {
@@ -290,7 +288,6 @@ public class Fighter {
             vx = 0f;
         }
 
-        // Arena bounds
         if (x < minX) x = minX;
         if (x > maxX) x = maxX;
 
@@ -317,21 +314,21 @@ public class Fighter {
     public boolean isAttackActive() {
         if (hitDelivered) return false;
         if (state == State.PUNCH) {
-            return stateTimer >= stateDuration * 0.24f && stateTimer <= stateDuration * 0.74f;
+            return stateTimer >= stateDuration * 0.25f && stateTimer <= stateDuration * 0.72f;
         }
         if (state == State.KICK) {
-            return stateTimer >= stateDuration * 0.28f && stateTimer <= stateDuration * 0.78f;
+            return stateTimer >= stateDuration * 0.30f && stateTimer <= stateDuration * 0.78f;
         }
         if (state == State.SPECIAL) {
-            return stateTimer >= stateDuration * 0.20f && stateTimer <= stateDuration * 0.82f;
+            return stateTimer >= stateDuration * 0.22f && stateTimer <= stateDuration * 0.82f;
         }
         return false;
     }
 
     public RectF getAttackHitbox() {
-        float reach = (state == State.KICK) ? 110f : (state == State.SPECIAL ? 140f : 90f);
-        float top = (state == State.KICK) ? y - BODY_HEIGHT * 0.60f : y - BODY_HEIGHT * 0.86f;
-        float bottom = (state == State.KICK) ? y - BODY_HEIGHT * 0.14f : y - BODY_HEIGHT * 0.40f;
+        float reach = (state == State.KICK) ? 132f : (state == State.SPECIAL ? 160f : 112f);
+        float top = (state == State.KICK) ? y - BODY_HEIGHT * 0.65f : y - BODY_HEIGHT * 0.86f;
+        float bottom = (state == State.KICK) ? y - BODY_HEIGHT * 0.12f : y - BODY_HEIGHT * 0.35f;
         if (facing > 0) {
             return new RectF(x + 12f, top, x + reach, bottom);
         } else {
@@ -339,260 +336,108 @@ public class Fighter {
         }
     }
 
+    private String getAnimName(State st) {
+        switch (st) {
+            case WALK:
+                return "walk";
+            case PUNCH:
+                return "punch";
+            case KICK:
+                return "kick";
+            case SPECIAL:
+                return "ulti";
+            case HURT:
+                return "hurt";
+            case KO:
+                return "die";
+            case JUMP:
+                return "kick";
+            case BLOCK:
+            case IDLE:
+            default:
+                return "idle";
+        }
+    }
+
+    private int getCurrentFrame(String anim) {
+        if (atlas == null) return 0;
+        int count = atlas.getFrameCount(anim);
+        if (count <= 1) return 0;
+
+        if (state == State.IDLE || state == State.BLOCK) {
+            return ((int) (animTime * 9f)) % count;
+        }
+        if (state == State.WALK) {
+            return ((int) (animTime * 12f)) % count;
+        }
+        if (state == State.JUMP) {
+            return Math.min(count - 1, 2);
+        }
+        float progress = (stateDuration > 0f) ? Math.min(0.999f, stateTimer / stateDuration) : 0f;
+        return Math.min(count - 1, (int) (progress * count));
+    }
+
     public void draw(Canvas canvas, float scale) {
-        // Draw motion afterimages first
-        for (GhostPose g : ghosts) {
-            if (g.life <= 0f) continue;
-            float alphaRatio = g.life / g.maxLife;
-            canvas.save();
-            canvas.translate(g.x, g.y);
-            canvas.scale(g.facing * scale, scale);
-            drawSilhouetteGhost(canvas, g.state, g.progress, (int) (alphaRatio * 125f));
-            canvas.restore();
-        }
+        float drawSize = SPRITE_BASE_SIZE * scale;
 
-        float progress = (stateDuration > 0f) ? Math.min(1f, stateTimer / stateDuration) : 0f;
-        drawCharacterAt(canvas, x, y, facing, scale, state, progress);
-    }
-
-    public void drawPreview(Canvas canvas, float cx, float baseY, float scale, float previewTime) {
-        this.animTime = previewTime;
-        drawCharacterAt(canvas, cx, baseY, 1, scale, State.IDLE, 0f);
-    }
-
-    private void drawSilhouetteGhost(Canvas canvas, State gState, float progress, int alpha) {
-        int r = Color.red(profile.accentColor);
-        int gr = Color.green(profile.accentColor);
-        int b = Color.blue(profile.accentColor);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.argb(alpha, r, gr, b));
-        canvas.drawRoundRect(-24f, -138f, 24f, -66f, 12f, 12f, paint);
-        canvas.drawCircle(2f, -158f, 20f, paint);
-        paint.setStrokeWidth(16f);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        if (gState == State.KICK) {
-            canvas.drawLine(8f, -72f, 84f, -92f, paint);
-        } else {
-            canvas.drawLine(12f, -120f, 76f, -122f, paint);
-        }
-    }
-
-    private void drawCharacterAt(Canvas canvas, float px, float py, int dir, float scale, State drawState, float progress) {
-        float buildWidth = (profile.id == 1 || profile.id == 3) ? 1.14f : (profile.id == 2 ? 0.90f : 1.0f);
-        float buildHeight = (profile.id == 3) ? 1.06f : (profile.id == 1 ? 1.03f : 1.0f);
-
-        canvas.save();
-        canvas.translate(px, py);
-        canvas.scale(dir * scale * buildWidth, scale * buildHeight);
-
-        // Ground shadow (shrinks when airborne)
+        // Ground shadow
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.argb(125, 0, 0, 0));
-        canvas.drawOval(-48f, -10f, 48f, 12f, paint);
+        canvas.drawOval(x - 62f * scale, y - 12f * scale, x + 62f * scale, y + 14f * scale, paint);
 
-        // Full special aura glow + rising energy rings
-        if (energy >= 100f && drawState != State.KO) {
-            float pulse = 0.65f + 0.35f * (float) Math.sin(animTime * 11f);
+        // Full special aura glow
+        if (energy >= 100f && state != State.KO) {
+            float pulse = 0.65f + 0.35f * (float) Math.sin(animTime * 10f);
             int r = Color.red(profile.accentColor);
             int g = Color.green(profile.accentColor);
             int b = Color.blue(profile.accentColor);
-            paint.setColor(Color.argb((int) (85 * pulse), r, g, b));
-            canvas.drawOval(-60f, -BODY_HEIGHT - 20f, 60f, 10f, paint);
+            paint.setColor(Color.argb((int) (75 * pulse), r, g, b));
+            canvas.drawOval(x - 84f * scale, y - 220f * scale, x + 84f * scale, y + 12f * scale, paint);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3.5f);
-            paint.setColor(Color.argb((int) (180 * pulse), r, g, b));
-            float ringY = -((animTime * 140f) % 165f);
-            canvas.drawOval(-44f, ringY - 10f, 44f, ringY + 10f, paint);
+            paint.setStrokeWidth(4f);
+            paint.setColor(Color.argb((int) (185 * pulse), r, g, b));
+            float ringY = y - ((animTime * 150f) % (190f * scale));
+            canvas.drawOval(x - 58f * scale, ringY - 12f, x + 58f * scale, ringY + 12f, paint);
             paint.setStyle(Paint.Style.FILL);
         }
 
-        if (drawState == State.KO) {
-            float fallAngle = Math.min(86f, progress * 190f);
-            canvas.rotate(-fallAngle, 0f, -18f);
-            canvas.translate(-22f * (fallAngle / 86f), 10f * (fallAngle / 86f));
-        } else if (drawState == State.HURT) {
-            canvas.rotate(-14f, 0f, -70f);
-        }
-
-        float bob = (drawState == State.IDLE) ? (float) Math.sin(animTime * 6.5f) * 4.5f
-                : (drawState == State.WALK ? (float) Math.abs(Math.sin(animTime * 13f)) * -7f : 0f);
-        float stride = (drawState == State.WALK) ? (float) Math.sin(animTime * 13f) * 24f : 0f;
-        float swing = (float) Math.sin(progress * Math.PI);
-
-        boolean hitFlash = flashTimer > 0f;
-        int primary = hitFlash ? Color.WHITE : profile.primaryColor;
-        int secondary = hitFlash ? Color.LTGRAY : profile.secondaryColor;
-        int skin = hitFlash ? Color.WHITE : profile.skinColor;
-        int accent = hitFlash ? Color.WHITE : profile.accentColor;
-
-        paint.setStrokeCap(Paint.Cap.ROUND);
-
-        // --- BACK LEG (Thigh + Shin + Boot) ---
-        float backKneeX = -14f - stride * 0.45f;
-        float backKneeY = -42f + bob * 0.5f;
-        float backFootX = -22f - stride;
-        float backFootY = (drawState == State.JUMP) ? -22f : -6f;
-        drawArticulatedLimb(canvas, -10f, -72f + bob, backKneeX, backKneeY, backFootX, backFootY, 17f, 14f, secondary, Color.rgb(22, 24, 30));
-
-        // --- FRONT LEG ---
-        if (drawState == State.KICK) {
-            float kExt = 24f + swing * 66f;
-            float kY = -74f - swing * 22f + bob;
-            drawArticulatedLimb(canvas, 10f, -72f + bob, 10f + kExt * 0.5f, kY + 6f, 10f + kExt, kY, 17f, 15f, primary, accent);
-            if (swing > 0.45f) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(7f);
-                paint.setColor(Color.argb((int) (185 * swing), Color.red(accent), Color.green(accent), Color.blue(accent)));
-                canvas.drawArc(-10f, -130f, 108f, -35f, -38f, 74f, false, paint);
-                paint.setStyle(Paint.Style.FILL);
+        if (atlas != null) {
+            // Motion afterimages
+            for (GhostPose g : ghosts) {
+                if (g.life <= 0f) continue;
+                int alpha = (int) ((g.life / g.maxLife) * 120f);
+                atlas.drawFrame(canvas, g.anim, g.frame, g.x, g.y, drawSize, g.facing, alpha, false);
             }
-        } else {
-            float frontKneeX = 15f + stride * 0.45f;
-            float frontKneeY = -42f + bob * 0.5f;
-            float frontFootX = 22f + stride;
-            float frontFootY = (drawState == State.JUMP) ? -16f : -6f;
-            drawArticulatedLimb(canvas, 10f, -72f + bob, frontKneeX, frontKneeY, frontFootX, frontFootY, 17f, 14f, primary, Color.rgb(30, 34, 42));
+
+            // Main animated sprite
+            String anim = getAnimName(state);
+            int frame = getCurrentFrame(anim);
+            atlas.drawFrame(canvas, anim, frame, x, y, drawSize, facing, 255, flashTimer > 0f);
         }
 
-        // --- BACK ARM ---
-        drawArticulatedLimb(canvas, -12f, -124f + bob, -22f, -102f + bob, 8f, -96f + bob, 13f, 12f, skin, accent);
-
-        // --- TORSO & FIGHTER GEAR ---
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(primary);
-        canvas.drawRoundRect(-25f, -136f + bob, 25f, -68f + bob, 13f, 13f, paint);
-
-        // Chest shading / V-collar / Armor details per fighter
-        if (profile.id == 0) { // KAZE: martial arts V-neck gi
-            paint.setColor(skin);
-            path.reset();
-            path.moveTo(-10f, -136f + bob);
-            path.lineTo(10f, -136f + bob);
-            path.lineTo(2f, -110f + bob);
-            path.close();
-            canvas.drawPath(path, paint);
-        } else if (profile.id == 1) { // DEMIR: tactical armor plates + shoulder pad
-            paint.setColor(secondary);
-            canvas.drawRoundRect(-22f, -132f + bob, 22f, -92f + bob, 8f, 8f, paint);
-            paint.setColor(accent);
-            canvas.drawCircle(-22f, -126f + bob, 11f, paint);
-            canvas.drawCircle(22f, -126f + bob, 11f, paint);
-        } else if (profile.id == 2) { // AYLIN: cyber scarf flowing behind
-            paint.setColor(accent);
-            paint.setStrokeWidth(9f);
-            float scarfWave = (float) Math.sin(animTime * 10f) * 9f;
-            canvas.drawLine(-14f, -132f + bob, -50f, -118f + bob + scarfWave, paint);
-            canvas.drawLine(-50f, -118f + bob + scarfWave, -68f, -106f + bob - scarfWave * 0.6f, paint);
-        } else if (profile.id == 3) { // VOLKAN: molten energy core on chest
-            paint.setColor(secondary);
-            canvas.drawRoundRect(-23f, -134f + bob, 23f, -78f + bob, 10f, 10f, paint);
-            paint.setColor(accent);
-            canvas.drawCircle(2f, -110f + bob, 9f, paint);
-            paint.setColor(Color.WHITE);
-            canvas.drawCircle(2f, -110f + bob, 4f, paint);
-        }
-
-        // Martial arts belt with hanging knot
-        paint.setColor(accent);
-        canvas.drawRect(-26f, -82f + bob, 26f, -72f + bob, paint);
-        paint.setStrokeWidth(6f);
-        canvas.drawLine(8f, -74f + bob, 14f, -54f + bob, paint);
-
-        // --- HEAD, HAIR & HEADBAND ---
-        paint.setColor(skin);
-        canvas.drawCircle(2f, -158f + bob, 20f, paint);
-
-        // Distinct hair per fighter
-        paint.setColor(profile.hairColor);
-        canvas.drawArc(-19f, -180f + bob, 23f, -152f + bob, 180f, 180f, true, paint);
-        if (profile.id == 0 || profile.id == 3) { // Spiky hair / flame spikes
-            path.reset();
-            path.moveTo(-16f, -168f + bob);
-            path.lineTo(-24f, -184f + bob);
-            path.lineTo(-4f, -176f + bob);
-            path.lineTo(4f, -192f + bob);
-            path.lineTo(14f, -175f + bob);
-            path.lineTo(26f, -184f + bob);
-            path.lineTo(18f, -165f + bob);
-            path.close();
-            canvas.drawPath(path, paint);
-        } else if (profile.id == 2) { // High ponytail
-            float pony = (float) Math.sin(animTime * 9f) * 6f;
-            paint.setStrokeWidth(11f);
-            canvas.drawLine(-16f, -166f + bob, -42f, -152f + bob + pony, paint);
-        }
-
-        // Headband with twin flowing tails
-        paint.setColor(accent);
-        canvas.drawRect(-19f, -166f + bob, 22f, -159f + bob, paint);
-        float hbWave = (float) Math.sin(animTime * 12f) * 7f;
-        paint.setStrokeWidth(5f);
-        canvas.drawLine(-19f, -162f + bob, -44f, -156f + bob + hbWave, paint);
-        canvas.drawLine(-19f, -160f + bob, -38f, -146f + bob - hbWave * 0.7f, paint);
-
-        // Fierce glowing/sharp eye
-        paint.setColor(profile.id == 3 ? Color.rgb(255, 214, 0) : Color.rgb(18, 22, 30));
-        canvas.drawRect(8f, -158f + bob, 18f, -153f + bob, paint);
-
-        // --- FRONT ARM & WEAPON/GLOVE POSE ---
-        if (drawState == State.BLOCK) {
-            drawArticulatedLimb(canvas, 12f, -124f + bob, 26f, -108f + bob, 32f, -142f + bob, 14f, 13f, skin, accent);
-            // Energy guard shield arc
+        // Energy shield arc when blocking
+        if (state == State.BLOCK) {
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(7f);
-            paint.setColor(Color.argb(175, 0, 229, 255));
-            canvas.drawArc(14f, -162f + bob, 58f, -72f + bob, -78f, 156f, false, paint);
+            paint.setStrokeWidth(7f * scale);
+            paint.setColor(Color.argb(185, 0, 229, 255));
+            float sx = x + facing * 42f * scale;
+            canvas.drawArc(
+                    sx - 28f * scale, y - 190f * scale,
+                    sx + 28f * scale, y - 50f * scale,
+                    facing > 0 ? -75f : 105f, 150f, false, paint
+            );
             paint.setStyle(Paint.Style.FILL);
-        } else if (drawState == State.PUNCH) {
-            float ext = 24f + swing * ((comboStep == 3) ? 68f : 56f);
-            float pyTarget = (comboStep == 3) ? (-124f - swing * 28f + bob) : (-120f + bob);
-            drawArticulatedLimb(canvas, 12f, -124f + bob, 12f + ext * 0.5f, pyTarget + 4f, 12f + ext, pyTarget, 14f, 13f, skin, accent);
-            if (swing > 0.4f) {
-                paint.setColor(Color.argb((int) (190 * swing), Color.red(accent), Color.green(accent), Color.blue(accent)));
-                canvas.drawCircle(16f + ext, pyTarget, (comboStep == 3) ? 18f : 12f, paint);
-                paint.setColor(Color.WHITE);
-                canvas.drawCircle(16f + ext, pyTarget, (comboStep == 3) ? 8f : 5f, paint);
-            }
-        } else if (drawState == State.SPECIAL) {
-            drawArticulatedLimb(canvas, 12f, -124f + bob, 42f, -122f + bob, 68f, -120f + bob, 14f, 13f, skin, accent);
-            float orbR = 16f + swing * 14f;
-            paint.setColor(Color.argb(130, Color.red(accent), Color.green(accent), Color.blue(accent)));
-            canvas.drawCircle(78f, -120f + bob, orbR * 1.45f, paint);
-            paint.setColor(accent);
-            canvas.drawCircle(78f, -120f + bob, orbR, paint);
-            paint.setColor(Color.WHITE);
-            canvas.drawCircle(78f, -120f + bob, orbR * 0.45f, paint);
-        } else {
-            // Dynamic fighting guard
-            float guardBob = (float) Math.sin(animTime * 6.5f + 0.8f) * 3f;
-            drawArticulatedLimb(canvas, 12f, -124f + bob, 24f, -104f + bob + guardBob, 38f, -128f + bob + guardBob, 14f, 13f, skin, accent);
-            // Aylin's twin neon energy blade tip
-            if (profile.id == 2) {
-                paint.setColor(accent);
-                paint.setStrokeWidth(5f);
-                canvas.drawLine(38f, -128f + bob + guardBob, 56f, -144f + bob + guardBob, paint);
-            }
         }
-
-        canvas.restore();
     }
 
-    private void drawArticulatedLimb(
-            Canvas canvas,
-            float x0, float y0,
-            float x1, float y1,
-            float x2, float y2,
-            float upperW, float lowerW,
-            int limbColor, int endColor
-    ) {
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setColor(limbColor);
-        paint.setStrokeWidth(upperW);
-        canvas.drawLine(x0, y0, x1, y1, paint);
-        paint.setStrokeWidth(lowerW);
-        canvas.drawLine(x1, y1, x2, y2, paint);
+    public void drawPreview(Canvas canvas, float cx, float baseY, float scale, float previewTime) {
+        if (atlas == null) return;
+        int count = Math.max(1, atlas.getFrameCount("idle"));
+        int frame = ((int) (previewTime * 9f)) % count;
+        float drawSize = SPRITE_BASE_SIZE * scale;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(endColor);
-        canvas.drawCircle(x2, y2, lowerW * 0.68f, paint);
+        paint.setColor(Color.argb(115, 0, 0, 0));
+        canvas.drawOval(cx - 54f * scale, baseY - 10f * scale, cx + 54f * scale, baseY + 12f * scale, paint);
+        atlas.drawFrame(canvas, "idle", frame, cx, baseY, drawSize, 1, 255, false);
     }
 }
