@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace "com.boncukstudio.sokakdovusu"
+    namespace "com.cynora.streetfury"
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.boncukstudio.sokakdovusu'
+        applicationId 'com.cynora.streetfury'
         minSdk 24
         targetSdk 36
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "11").toInteger())
-        versionName "1.2"
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "12").toInteger())
+        versionName "2.0.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
