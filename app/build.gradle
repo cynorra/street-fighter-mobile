@@ -10,8 +10,8 @@ android {
         applicationId 'com.cynora.streetfury'
         minSdk 24
         targetSdk 36
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "13").toInteger())
-        versionName "2.1.0"
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "14").toInteger())
+        versionName "2.1.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -635,15 +635,15 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         // Title
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setFakeBoldText(true);
-        paint.setTextSize(viewH * 0.11f);
+        paint.setTextSize(viewH * 0.095f);
         paint.setColor(Color.BLACK);
-        canvas.drawText("STREET FURY", viewW * 0.5f + 5f, viewH * 0.21f + 5f, paint);
+        canvas.drawText("SHADOW KUNG FU", viewW * 0.5f + 5f, viewH * 0.21f + 5f, paint);
         paint.setColor(Color.rgb(255, 214, 0));
-        canvas.drawText("STREET FURY", viewW * 0.5f, viewH * 0.21f, paint);
+        canvas.drawText("SHADOW KUNG FU", viewW * 0.5f, viewH * 0.21f, paint);
 
         paint.setTextSize(viewH * 0.045f);
         paint.setColor(Color.rgb(0, 229, 255));
-        canvas.drawText("URBAN CLASH  •  CYNORA EDITION", viewW * 0.5f, viewH * 0.285f, paint);
+        canvas.drawText("STREET FIGHT  •  CYNORA EDITION", viewW * 0.5f, viewH * 0.285f, paint);
 
         // Stats bar
         paint.setTextSize(viewH * 0.036f);

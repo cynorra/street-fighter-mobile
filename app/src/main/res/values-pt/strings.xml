@@ -40,4 +40,5 @@
     <string name="fallback_menu_item_share_link">Compartilhar link</string>
     <string name="search_menu_title">Pesquisar</string>
     <string name="status_bar_notification_info_overflow">999+</string>
+    <string name="app_name">Kung Fu: Luta de Rua</string>
 </resources>
