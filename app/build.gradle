@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace "com.boncukstudio.sokakdovusu"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.boncukstudio.sokakdovusu'
+        minSdk 24
+        targetSdk 36
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "11").toInteger())
+        versionName "1.2"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError = false
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    // TODO: dependencies
+}
