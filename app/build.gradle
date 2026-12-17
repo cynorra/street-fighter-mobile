@@ -10,8 +10,8 @@ android {
         applicationId 'com.cynora.sokakdovusu'
         minSdk 24
         targetSdk 36
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "17").toInteger())
-        versionName "2.4.0"
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "18").toInteger())
+        versionName "2.4.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -127,6 +127,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         menuCemo = new BrawlerEntity(context, FighterProfile.PLAYABLE[0], true, false, 0, 0, 1, 1f, 0, 1f);
         menuSopali = new BrawlerEntity(context, FighterProfile.ENEMY_SOPALI, false, false, 0, 0, -1, 1f, 0, 1f);
         menuSerseri = new BrawlerEntity(context, FighterProfile.ENEMY_SERSERI, false, false, 0, 0, -1, 1f, 0, 1f);
+        menuSopali.showHpBar = false;
+        menuSerseri.showHpBar = false;
 
         for (int i = 0; i < FighterProfile.PLAYABLE.length; i++) {
             playableAtlases[i] = SpriteAtlas.load(context, FighterProfile.PLAYABLE[i].spriteKey);
@@ -149,7 +151,35 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         showToast("ÖDÜL KAZANILDI: +" + bonus + " ALTIN!");
     }
 
+    private void resetJoystick() {
+        joyPointerId = -1;
+        joyDirX = 0f;
+        joyDirY = 0f;
+        joyThumbX = joyCenterX;
+        joyThumbY = joyCenterY;
+    }
+
+    public boolean handleBackPressed() {
+        if (screen == Screen.PLAYING) {
+            resetJoystick();
+            setScreen(Screen.PAUSED);
+            return true;
+        }
+        if (screen == Screen.PAUSED) {
+            setScreen(Screen.PLAYING);
+            return true;
+        }
+        if (screen != Screen.MAIN_MENU) {
+            setScreen(Screen.MAIN_MENU);
+            return true;
+        }
+        return false;
+    }
+
     private void setScreen(Screen next) {
+        if (next != Screen.PLAYING) {
+            resetJoystick();
+        }
         screen = next;
         notifyGameplayState();
     }
@@ -597,14 +627,26 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         arenaRenderer.drawArena(canvas, viewW, viewH, 0, 0f);
 
         float scale = Math.min(viewW / 1280f, viewH / 720f);
-        // Animated original street cast on the left (matching original menu screenshot!)
+        // Animated original street cast on the left (reflects player's selected character!)
         menuSopali.x = viewW * 0.37f;
         menuSopali.y = viewH * 0.78f;
         menuSopali.draw(canvas, scale * 1.05f);
 
-        menuCemo.x = viewW * 0.24f;
-        menuCemo.y = viewH * 0.87f;
-        menuCemo.draw(canvas, scale * 1.15f);
+        SpriteAtlas selectedAtlas = playableAtlases[progress.getSelectedCharacter()];
+        if (selectedAtlas != null) {
+            int fCount = Math.max(1, selectedAtlas.getFrameCount("idle"));
+            int fIdx = ((int) (gameTime * 9f)) % fCount;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(115, 0, 0, 0));
+            canvas.drawOval(viewW * 0.24f - 52f * scale, viewH * 0.87f - 10f * scale,
+                    viewW * 0.24f + 52f * scale, viewH * 0.87f + 12f * scale, paint);
+            selectedAtlas.drawFrame(canvas, "idle", fIdx, viewW * 0.24f, viewH * 0.87f,
+                    235f * scale * 1.15f, 1, 255, false);
+        } else {
+            menuCemo.x = viewW * 0.24f;
+            menuCemo.y = viewH * 0.87f;
+            menuCemo.draw(canvas, scale * 1.15f);
+        }
 
         menuSerseri.x = viewW * 0.51f;
         menuSerseri.y = viewH * 0.89f;
@@ -629,7 +671,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         paint.setTextAlign(Paint.Align.RIGHT);
         paint.setTextSize(viewH * 0.030f);
         paint.setColor(Color.argb(210, 255, 255, 255));
-        canvas.drawText("v2.4.0", viewW - 18f, viewH - 14f, paint);
+        canvas.drawText("v2.4.1", viewW - 18f, viewH - 14f, paint);
     }
 
     private void drawMapScreen(Canvas canvas) {

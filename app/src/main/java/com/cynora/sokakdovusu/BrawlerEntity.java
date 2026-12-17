@@ -41,6 +41,7 @@ public class BrawlerEntity {
     public float flashTimer = 0f;
     public float aiCooldown = 0.5f;
     public boolean deadAndDone = false;
+    public boolean showHpBar = true;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -231,7 +232,7 @@ public class BrawlerEntity {
         }
 
         // Enemy overhead HP bar
-        if (!isPlayer && isAlive()) {
+        if (!isPlayer && showHpBar && isAlive()) {
             float barW = (isBoss ? 120f : 78f) * scale;
             float barH = (isBoss ? 12f : 8f) * scale;
             float bx = x - barW * 0.5f;
