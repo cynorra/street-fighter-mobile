@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace "com.boncukstudio.sokakdovusu"
+    namespace "com.cynora.sokakdovusu"
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.boncukstudio.sokakdovusu'
+        applicationId 'com.cynora.sokakdovusu'
         minSdk 24
         targetSdk 36
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "11").toInteger())
-        versionName "1.2"
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "17").toInteger())
+        versionName "2.4.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,5 +44,6 @@ android {
 }
 
 dependencies {
-    // TODO: dependencies
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.google.android.play:review:2.0.2'
 }
