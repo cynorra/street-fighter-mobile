@@ -17,6 +17,11 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class AdManager {
     public static final String BANNER_AD_UNIT_ID = "ca-app-pub-4674211063760769/6531898419";
@@ -28,6 +33,8 @@ public class AdManager {
     }
 
     private final Activity activity;
+    private final AtomicBoolean isMobileAdsInitialized = new AtomicBoolean(false);
+    private ConsentInformation consentInformation;
     private AdView bannerView;
     private RewardedAd rewardedAd;
     private boolean isLoadingRewarded = false;
@@ -50,6 +57,40 @@ public class AdManager {
         rootContainer.addView(bannerView, params);
         bannerView.setVisibility(bannerAllowed ? View.VISIBLE : View.GONE);
 
+        requestConsentAndInitializeAds();
+    }
+
+    private void requestConsentAndInitializeAds() {
+        try {
+            ConsentRequestParameters params = new ConsentRequestParameters.Builder().build();
+            consentInformation = UserMessagingPlatform.getConsentInformation(activity);
+            consentInformation.requestConsentInfoUpdate(
+                    activity,
+                    params,
+                    () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(
+                            activity,
+                            loadAndShowError -> {
+                                if (consentInformation.canRequestAds()) {
+                                    initializeMobileAdsOnce();
+                                }
+                            }
+                    ),
+                    requestConsentError -> {
+                        if (consentInformation == null || consentInformation.canRequestAds()) {
+                            initializeMobileAdsOnce();
+                        }
+                    }
+            );
+            if (consentInformation.canRequestAds()) {
+                initializeMobileAdsOnce();
+            }
+        } catch (Throwable ignored) {
+            initializeMobileAdsOnce();
+        }
+    }
+
+    private void initializeMobileAdsOnce() {
+        if (isMobileAdsInitialized.getAndSet(true)) return;
         new Thread(() -> MobileAds.initialize(activity, initializationStatus ->
                 activity.runOnUiThread(() -> {
                     loadBanner();

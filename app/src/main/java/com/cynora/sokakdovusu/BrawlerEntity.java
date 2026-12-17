@@ -42,6 +42,8 @@ public class BrawlerEntity {
     public float aiCooldown = 0.5f;
     public boolean deadAndDone = false;
     public boolean showHpBar = true;
+    public float dashTimer = 0f;
+    public float dashCooldown = 0f;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -125,13 +127,27 @@ public class BrawlerEntity {
         return true;
     }
 
+    public boolean startDash() {
+        if (!isAlive() || dashCooldown > 0f || state == State.DIE) return false;
+        dashTimer = 0.22f;
+        dashCooldown = 1.05f;
+        state = State.WALK;
+        vx = facing * 820f;
+        vy = 0f;
+        return true;
+    }
+
+    public boolean isInvincible() {
+        return dashTimer > 0f;
+    }
+
     public void addRage(float amount) {
         if (!isAlive()) return;
         rage = Math.min(100f, rage + amount * rageMultiplier);
     }
 
     public void takeDamage(int dmg, float knockbackX) {
-        if (!isAlive()) return;
+        if (!isAlive() || isInvincible()) return;
         hp = Math.max(0, hp - dmg);
         flashTimer = 0.14f;
         if (hp <= 0) {
@@ -162,6 +178,10 @@ public class BrawlerEntity {
         animTime += dt;
         if (flashTimer > 0f) flashTimer = Math.max(0f, flashTimer - dt);
         if (aiCooldown > 0f) aiCooldown = Math.max(0f, aiCooldown - dt);
+        if (dashCooldown > 0f) dashCooldown = Math.max(0f, dashCooldown - dt);
+        if (dashTimer > 0f) {
+            dashTimer = Math.max(0f, dashTimer - dt);
+        }
 
         x += vx * dt;
         y += vy * dt;
@@ -227,7 +247,9 @@ public class BrawlerEntity {
         if (atlas != null) {
             String anim = getAnimName();
             int frame = getFrameIndex(anim);
-            int alpha = (state == State.DIE) ? Math.max(0, (int) ((1f - Math.max(0f, (stateTimer - 0.5f) / 0.45f)) * 255f)) : 255;
+            int alpha = (state == State.DIE)
+                    ? Math.max(0, (int) ((1f - Math.max(0f, (stateTimer - 0.5f) / 0.45f)) * 255f))
+                    : (dashTimer > 0f ? 155 : 255);
             atlas.drawFrame(canvas, anim, frame, x, y, drawSize, facing, alpha, flashTimer > 0f);
         }
 
@@ -249,7 +271,7 @@ public class BrawlerEntity {
                 paint.setFakeBoldText(true);
                 paint.setTextSize(20f * scale);
                 paint.setColor(Color.rgb(255, 214, 0));
-                canvas.drawText("BOSS: " + profile.name, x, by - 8f, paint);
+                canvas.drawText("BOSS: " + profile.getName(), x, by - 8f, paint);
             }
         }
     }

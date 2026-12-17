@@ -2,27 +2,19 @@ package com.cynora.sokakdovusu;
 
 import android.graphics.Color;
 
-import java.util.Locale;
-
 public class FighterProfile {
     public final int id;
     public final String spriteKey;
     public final String nameTr;
     public final String nameEn;
-    public final String name;
     public final String titleTr;
     public final String titleEn;
-    public final String title;
     public final int baseHp;
     public final int baseAttack;
     public final float moveSpeed;
     public final float attackSpeed;
     public final int unlockCost;
     public final int accentColor;
-
-    public static boolean isTurkish() {
-        return "tr".equalsIgnoreCase(Locale.getDefault().getLanguage());
-    }
 
     public FighterProfile(
             int id,
@@ -44,9 +36,6 @@ public class FighterProfile {
         this.nameEn = nameEn;
         this.titleTr = titleTr;
         this.titleEn = titleEn;
-        boolean tr = isTurkish();
-        this.name = tr ? nameTr : nameEn;
-        this.title = tr ? titleTr : titleEn;
         this.baseHp = baseHp;
         this.baseAttack = baseAttack;
         this.moveSpeed = moveSpeed;
@@ -55,7 +44,15 @@ public class FighterProfile {
         this.accentColor = accentColor;
     }
 
-    // 16 playable fighters (2 full pages of 8) with cool bilingual (TR + EN) names
+    public String getName() {
+        return Strings.isTr() ? nameTr : nameEn;
+    }
+
+    public String getTitle() {
+        return Strings.isTr() ? titleTr : titleEn;
+    }
+
+    // 16 playable fighters (2 full pages of 8)
     public static final FighterProfile[] PLAYABLE = new FighterProfile[] {
             new FighterProfile(0, "kaan", "KAAN", "KAAN", "Sokak Savaşçısı", "Street Striker", 120, 16, 360f, 1.08f, 0, Color.rgb(0, 229, 255)),
             new FighterProfile(1, "cemo_bat", "KAYA", "KAYA", "Demir Sopa", "Iron Bat", 135, 20, 345f, 1.02f, 0, Color.rgb(255, 138, 0)),
@@ -75,14 +72,33 @@ public class FighterProfile {
             new FighterProfile(15, "kazanci_bekir", "KARTAL", "HAWK", "Çelik Kırıcı", "Iron Crusher", 240, 35, 335f, 1.08f, 1200, Color.rgb(239, 83, 80))
     };
 
-    public static final FighterProfile ENEMY_SERSERI =
-            new FighterProfile(100, "serseri", "SERSERİ", "THUG", "Sokak Çetesi", "Street Gang", 55, 8, 185f, 0.85f, 0, Color.LTGRAY);
-    public static final FighterProfile ENEMY_SOPALI =
-            new FighterProfile(101, "sopali", "SOPALI", "BRUISER", "Mahalle Belası", "Alley Bruiser", 75, 11, 195f, 0.88f, 0, Color.rgb(255, 152, 0));
+    // Stage-specific enemy profiles
+    public static final FighterProfile ENEMY_SERSERI = new FighterProfile(100, "serseri", "SERSERİ", "THUG", "Sokak", "Street", 55, 8, 185f, 0.85f, 0, Color.LTGRAY);
+    public static final FighterProfile ENEMY_SOPALI = new FighterProfile(101, "sopali", "SOPALI", "BRUISER", "Sokak", "Street", 75, 11, 195f, 0.88f, 0, Color.rgb(255, 152, 0));
+    public static final FighterProfile ENEMY_KASAP = new FighterProfile(102, "kasap", "KASAP", "BUTCHER", "Pazar", "Market", 85, 13, 190f, 0.90f, 0, Color.rgb(229, 57, 53));
+    public static final FighterProfile ENEMY_DENIZCI = new FighterProfile(103, "denizci", "DENİZCİ", "SAILOR", "Liman", "Harbor", 90, 13, 200f, 0.92f, 0, Color.rgb(30, 136, 229));
+    public static final FighterProfile ENEMY_KAYNAKCI = new FighterProfile(104, "kaynakci", "KAYNAKÇI", "WELDER", "Sanayi", "Factory", 105, 15, 185f, 0.90f, 0, Color.rgb(255, 167, 38));
+    public static final FighterProfile ENEMY_METRO = new FighterProfile(105, "metro_garibani", "YERALTICI", "SUBWAY THUG", "Metro", "Subway", 95, 14, 210f, 0.94f, 0, Color.rgb(120, 144, 156));
+    public static final FighterProfile ENEMY_GUVENLIK = new FighterProfile(106, "guvenlik", "GÜVENLİK", "SECURITY", "Plaza", "Plaza", 110, 15, 205f, 0.95f, 0, Color.rgb(66, 165, 245));
+    public static final FighterProfile ENEMY_KORUMA = new FighterProfile(107, "koruma", "KORUMA", "BODYGUARD", "Plaza", "Plaza", 125, 17, 210f, 0.98f, 0, Color.rgb(171, 71, 188));
 
     public static FighterProfile getById(int id) {
         if (id < 0 || id >= PLAYABLE.length) return PLAYABLE[0];
         return PLAYABLE[id];
+    }
+
+    public static FighterProfile getStageEnemy(int level, int index) {
+        boolean alt = (index % 2 == 1);
+        switch (level) {
+            case 0: return alt ? ENEMY_SOPALI : ENEMY_SERSERI;
+            case 1: return alt ? ENEMY_SERSERI : ENEMY_KASAP;
+            case 2: return alt ? ENEMY_SOPALI : ENEMY_DENIZCI;
+            case 3: return alt ? ENEMY_SOPALI : ENEMY_KAYNAKCI;
+            case 4: return alt ? ENEMY_SOPALI : ENEMY_KASAP;
+            case 5: return alt ? ENEMY_SERSERI : ENEMY_METRO;
+            case 6: return alt ? ENEMY_KORUMA : ENEMY_GUVENLIK;
+            default: return alt ? ENEMY_GUVENLIK : ENEMY_KORUMA;
+        }
     }
 
     public static FighterProfile getBossForLevel(int level) {
