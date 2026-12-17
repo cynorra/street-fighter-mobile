@@ -108,6 +108,10 @@ public class ReviewHelper {
                 web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 activity.startActivity(web);
             } catch (Throwable ignored2) {
+                activity.runOnUiThread(() ->
+                        android.widget.Toast.makeText(activity,
+                                "Google Play sayfamız yakında aktif olacak! ♥",
+                                android.widget.Toast.LENGTH_SHORT).show());
             }
         }
     }

@@ -36,6 +36,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         void onRequestRewardedAd();
         void onSuggestReview();
         void onManualReviewClick();
+        void onInviteFriendsClick(PlayerProgress progress, int highestLevel);
     }
 
     private static class FloatingText {
@@ -108,6 +109,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private final RectF menuShop = new RectF();
     private final RectF menuChars = new RectF();
     private final RectF menuSettings = new RectF();
+    private final RectF menuInvite = new RectF();
 
     // Sub-screen buttons
     private final RectF btnBack = new RectF();
@@ -149,6 +151,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         progress.addCoins(bonus);
         sound.playVictory();
         showToast("ÖDÜL KAZANILDI: +" + bonus + " ALTIN!");
+    }
+
+    public void notifyInviteCoinsEarned(String message) {
+        sound.playVictory();
+        showToast(message);
     }
 
     private void resetJoystick() {
@@ -283,6 +290,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         menuChars.set(bx0, by + (bh + bgap) * 2, bx1, by + (bh + bgap) * 2 + bh);
         menuShop.set(bx0, by + (bh + bgap) * 3, bx1, by + (bh + bgap) * 3 + bh);
         menuSettings.set(bx0, by + (bh + bgap) * 4, bx1, by + (bh + bgap) * 4 + bh);
+        menuInvite.set(pad, pad, pad + viewW * 0.22f, pad + viewH * 0.088f);
 
         // Sub-screen back & action buttons
         btnBack.set(pad, pad, pad + viewW * 0.13f, pad + viewH * 0.085f);
@@ -660,18 +668,24 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         drawOutlinedText(canvas, "Cemo's revenge", viewW * 0.36f, viewH * 0.51f, viewH * 0.044f,
                 Color.WHITE, Color.BLACK, 5f);
 
-        // Glossy right-hand menu buttons
+        // Glossy right-hand menu buttons + top-left viral Invite button
         drawGlossyPill(canvas, menuPlay, "PLAY", Color.rgb(67, 186, 82), Color.rgb(42, 138, 56));
         drawGlossyPill(canvas, menuMap, "MAP", Color.rgb(66, 155, 245), Color.rgb(34, 108, 196));
         drawGlossyPill(canvas, menuChars, "CHARACTERS", Color.rgb(233, 64, 118), Color.rgb(176, 32, 82));
         drawGlossyPill(canvas, menuShop, "SHOP", Color.rgb(255, 167, 38), Color.rgb(220, 118, 16));
         drawGlossyPill(canvas, menuSettings, "SETTINGS", Color.rgb(156, 106, 222), Color.rgb(112, 66, 178));
+        drawGlossyPill(canvas, menuInvite, "DAVET ET (+200 K)", Color.rgb(0, 188, 212), Color.rgb(0, 131, 143));
+
+        if (toastTimer > 0f) {
+            drawOutlinedText(canvas, toastText, viewW * 0.5f, viewH * 0.12f, viewH * 0.044f,
+                    Color.rgb(0, 230, 118), Color.BLACK, 5f);
+        }
 
         // Version badge bottom-right
         paint.setTextAlign(Paint.Align.RIGHT);
         paint.setTextSize(viewH * 0.030f);
         paint.setColor(Color.argb(210, 255, 255, 255));
-        canvas.drawText("v2.4.1", viewW - 18f, viewH - 14f, paint);
+        canvas.drawText("v2.5.0", viewW - 18f, viewH - 14f, paint);
     }
 
     private void drawMapScreen(Canvas canvas) {
@@ -828,6 +842,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 Color.rgb(66, 155, 245), Color.rgb(34, 108, 196));
         drawGlossyPill(canvas, subBtn2, "PLAY STORE'DA DEĞERLENDİR ♥",
                 Color.rgb(233, 64, 118), Color.rgb(176, 32, 82));
+        drawGlossyPill(canvas, subBtn3, "ARKADAŞINI DAVET ET (" + progress.getInviteCode() + ")",
+                Color.rgb(0, 188, 212), Color.rgb(0, 131, 143));
     }
 
     private void drawGameplayScene(Canvas canvas) {
@@ -1171,6 +1187,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             } else if (menuSettings.contains(tx, ty)) {
                 sound.playUiClick();
                 setScreen(Screen.SETTINGS);
+            } else if (menuInvite.contains(tx, ty)) {
+                sound.playUiClick();
+                if (hostListener != null) {
+                    hostListener.onInviteFriendsClick(progress, progress.getUnlockedLevel());
+                }
             }
         } else if (screen == Screen.MAP) {
             if (btnBack.contains(tx, ty)) {
@@ -1230,6 +1251,11 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             } else if (subBtn2.contains(tx, ty)) {
                 sound.playUiClick();
                 if (hostListener != null) hostListener.onManualReviewClick();
+            } else if (subBtn3.contains(tx, ty)) {
+                sound.playUiClick();
+                if (hostListener != null) {
+                    hostListener.onInviteFriendsClick(progress, progress.getUnlockedLevel());
+                }
             }
         } else if (screen == Screen.PAUSED || screen == Screen.LEVEL_COMPLETE || screen == Screen.GAME_OVER) {
             if (subBtn1.contains(tx, ty)) {

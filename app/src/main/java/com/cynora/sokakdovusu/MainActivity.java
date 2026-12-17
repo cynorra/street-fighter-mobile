@@ -14,6 +14,7 @@ public class MainActivity extends Activity {
     private GameView gameView;
     private AdManager adManager;
     private ReviewHelper reviewHelper;
+    private InviteHelper inviteHelper;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
         adManager = new AdManager(this);
         adManager.initializeAndAttachBanner(root);
         reviewHelper = new ReviewHelper(this);
+        inviteHelper = new InviteHelper(this);
 
         gameView.setHostListener(new GameView.HostListener() {
             @Override
@@ -70,6 +72,21 @@ public class MainActivity extends Activity {
             @Override
             public void onManualReviewClick() {
                 reviewHelper.launchGooglePlayInAppReview(() -> runOnUiThread(MainActivity.this::hideSystemUI));
+            }
+
+            @Override
+            public void onInviteFriendsClick(PlayerProgress progress, int highestLevel) {
+                inviteHelper.openInviteHub(progress, highestLevel, new InviteHelper.InviteCallback() {
+                    @Override
+                    public void onCoinsEarned(int amount, String message) {
+                        gameView.notifyInviteCoinsEarned(message);
+                    }
+
+                    @Override
+                    public void onDialogClosed() {
+                        runOnUiThread(MainActivity.this::hideSystemUI);
+                    }
+                });
             }
         });
 

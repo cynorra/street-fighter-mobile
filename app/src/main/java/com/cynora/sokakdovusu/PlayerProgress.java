@@ -18,6 +18,9 @@ public class PlayerProgress {
     private int unlockedLevel; // 0..7
     private int selectedLevel; // 0..7
     private boolean soundEnabled;
+    private String inviteCode;
+    private boolean redeemedFriendCode;
+    private long lastShareBonusMs;
 
     public PlayerProgress(Context context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -30,6 +33,14 @@ public class PlayerProgress {
         unlockedLevel = prefs.getInt("unlocked_level", 0);
         selectedLevel = prefs.getInt("selected_level", 0);
         soundEnabled = prefs.getBoolean("sound_enabled", true);
+        inviteCode = prefs.getString("invite_code", null);
+        if (inviteCode == null || inviteCode.isEmpty()) {
+            int num = 1000 + new java.util.Random().nextInt(9000);
+            inviteCode = "CEMO-" + num;
+            prefs.edit().putString("invite_code", inviteCode).apply();
+        }
+        redeemedFriendCode = prefs.getBoolean("redeemed_friend_code", false);
+        lastShareBonusMs = prefs.getLong("last_share_bonus_ms", 0L);
     }
 
     private void save() {
@@ -134,5 +145,35 @@ public class PlayerProgress {
     public void toggleSound() {
         soundEnabled = !soundEnabled;
         save();
+    }
+
+    public String getInviteCode() { return inviteCode; }
+
+    public boolean hasRedeemedFriendCode() { return redeemedFriendCode; }
+
+    public boolean redeemFriendCode() {
+        if (redeemedFriendCode) return false;
+        redeemedFriendCode = true;
+        coins += InviteHelper.FRIEND_CODE_BONUS;
+        prefs.edit()
+                .putBoolean("redeemed_friend_code", true)
+                .putInt("coins", coins)
+                .apply();
+        return true;
+    }
+
+    public boolean claimDailyShareBonus() {
+        long now = System.currentTimeMillis();
+        long dayMs = 24L * 60L * 60L * 1000L;
+        if (lastShareBonusMs > 0L && (now - lastShareBonusMs) < dayMs) {
+            return false;
+        }
+        lastShareBonusMs = now;
+        coins += InviteHelper.DAILY_SHARE_BONUS;
+        prefs.edit()
+                .putLong("last_share_bonus_ms", lastShareBonusMs)
+                .putInt("coins", coins)
+                .apply();
+        return true;
     }
 }
