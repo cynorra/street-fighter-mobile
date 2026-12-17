@@ -95,7 +95,7 @@ public class InviteHelper {
 
     private void showRedeemCodeDialog(PlayerProgress progress, InviteCallback callback) {
         EditText input = new EditText(activity);
-        input.setHint("Örn: CEMO-4829");
+        input.setHint("Örn: FURY-4829");
         input.setSingleLine(true);
         input.setFilters(new InputFilter[] { new InputFilter.LengthFilter(12) });
 
@@ -107,7 +107,7 @@ public class InviteHelper {
                     String entered = input.getText().toString().trim().toUpperCase(Locale.US);
                     if (entered.equals(progress.getInviteCode())) {
                         Toast.makeText(activity, "Kendi kodunu giremezsin!", Toast.LENGTH_SHORT).show();
-                    } else if (entered.matches("CEMO-[0-9]{4}")) {
+                    } else if (entered.matches("(FURY|CEMO)-[0-9]{4}")) {
                         if (progress.redeemFriendCode()) {
                             if (callback != null) {
                                 callback.onCoinsEarned(FRIEND_CODE_BONUS, "ARKADAŞ BONUSU: +" + FRIEND_CODE_BONUS + " ALTIN!");
@@ -115,7 +115,7 @@ public class InviteHelper {
                             Toast.makeText(activity, "+" + FRIEND_CODE_BONUS + " Altın hesabına eklendi!", Toast.LENGTH_SHORT).show();
                         }
                     } else {
-                        Toast.makeText(activity, "Geçersiz kod formatı (Örn: CEMO-1234)", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(activity, "Geçersiz kod formatı (Örn: FURY-1234)", Toast.LENGTH_SHORT).show();
                     }
                     if (callback != null) callback.onDialogClosed();
                 })

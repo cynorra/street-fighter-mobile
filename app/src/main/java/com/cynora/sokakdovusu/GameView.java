@@ -118,6 +118,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
     private final RectF subBtn3 = new RectF();
     private final RectF subBtn4 = new RectF();
     private final RectF[] gridCards = new RectF[8];
+    private final RectF btnCharPrev = new RectF();
+    private final RectF btnCharNext = new RectF();
+    private int charPage = 0;
 
     public GameView(Context context) {
         super(context);
@@ -134,6 +137,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
 
         for (int i = 0; i < FighterProfile.PLAYABLE.length; i++) {
             playableAtlases[i] = SpriteAtlas.load(context, FighterProfile.PLAYABLE[i].spriteKey);
+        }
+        for (int i = 0; i < gridCards.length; i++) {
             gridCards[i] = new RectF();
         }
 
@@ -305,12 +310,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         subBtn3.set(cx - sw - pad, sy + sh + sgap, cx - pad, sy + sh * 2 + sgap);
         subBtn4.set(cx + pad, sy + sh + sgap, cx + sw + pad, sy + sh * 2 + sgap);
 
-        // 4x2 grid for Map (8 levels) & Characters (8 fighters)
+        // 4x2 grid for Map (8 levels) & Characters (8 per page, 2 pages = 12 fighters)
         float gxGap = viewW * 0.018f;
-        float gyGap = viewH * 0.026f;
+        float gyGap = viewH * 0.022f;
         float cw = (viewW - pad * 2f - gxGap * 3f) / 4f;
-        float ch = viewH * 0.30f;
-        float gy0 = viewH * 0.18f;
+        float ch = viewH * 0.275f;
+        float gy0 = viewH * 0.165f;
         for (int i = 0; i < 8; i++) {
             int col = i % 4;
             int row = i / 4;
@@ -318,6 +323,8 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             float y0 = gy0 + row * (ch + gyGap);
             gridCards[i].set(x0, y0, x0 + cw, y0 + ch);
         }
+        btnCharPrev.set(cx - viewW * 0.18f, viewH * 0.76f, cx - viewW * 0.09f, viewH * 0.845f);
+        btnCharNext.set(cx + viewW * 0.09f, viewH * 0.76f, cx + viewW * 0.18f, viewH * 0.845f);
     }
 
     private void startLevel(int levelIndex) {
@@ -660,12 +667,13 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         menuSerseri.y = viewH * 0.89f;
         menuSerseri.draw(canvas, scale * 1.05f);
 
-        // Bold yellow/orange outlined title matching original "SOKAK DÖVÜŞÜ - Cemo's revenge"
+        // Bold yellow/orange outlined title matching original layout
         drawOutlinedText(canvas, "SOKAK", viewW * 0.36f, viewH * 0.29f, viewH * 0.155f,
                 Color.rgb(255, 214, 0), Color.rgb(24, 18, 12), 10f);
         drawOutlinedText(canvas, "DÖVÜŞÜ", viewW * 0.36f, viewH * 0.43f, viewH * 0.140f,
                 Color.rgb(255, 136, 28), Color.rgb(24, 18, 12), 10f);
-        drawOutlinedText(canvas, "Cemo's revenge", viewW * 0.36f, viewH * 0.51f, viewH * 0.044f,
+        String subtitle = FighterProfile.isTurkish() ? "Sokak İntikamı" : "Street Revenge";
+        drawOutlinedText(canvas, subtitle, viewW * 0.36f, viewH * 0.51f, viewH * 0.044f,
                 Color.WHITE, Color.BLACK, 5f);
 
         // Glossy right-hand menu buttons + top-left viral Invite button
@@ -685,7 +693,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         paint.setTextAlign(Paint.Align.RIGHT);
         paint.setTextSize(viewH * 0.030f);
         paint.setColor(Color.argb(210, 255, 255, 255));
-        canvas.drawText("v2.5.0", viewW - 18f, viewH - 14f, paint);
+        canvas.drawText("v2.6.0", viewW - 18f, viewH - 14f, paint);
     }
 
     private void drawMapScreen(Canvas canvas) {
@@ -740,9 +748,12 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 Color.rgb(255, 214, 0), Color.BLACK, 6f);
         drawCoinBadge(canvas, viewW - viewW * 0.15f, viewH * 0.065f);
 
-        for (int i = 0; i < FighterProfile.PLAYABLE.length; i++) {
+        int pageStart = charPage * 8;
+        int pageEnd = Math.min(FighterProfile.PLAYABLE.length, pageStart + 8);
+        for (int slot = 0; slot < (pageEnd - pageStart); slot++) {
+            int i = pageStart + slot;
             FighterProfile f = FighterProfile.PLAYABLE[i];
-            RectF r = gridCards[i];
+            RectF r = gridCards[slot];
             boolean unlocked = progress.isCharUnlocked(f.id);
             boolean selected = progress.getSelectedCharacter() == f.id;
 
@@ -770,26 +781,36 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             paint.setFakeBoldText(true);
             paint.setTextSize(viewH * 0.026f);
             paint.setColor(f.accentColor);
-            canvas.drawText(f.name, tx, r.top + r.height() * 0.26f, paint);
+            canvas.drawText(f.name, tx, r.top + r.height() * 0.24f, paint);
 
             paint.setFakeBoldText(false);
-            paint.setTextSize(viewH * 0.020f);
+            paint.setTextSize(viewH * 0.018f);
+            paint.setColor(Color.rgb(200, 210, 220));
+            canvas.drawText(f.title, tx, r.top + r.height() * 0.40f, paint);
+
+            paint.setTextSize(viewH * 0.019f);
             paint.setColor(Color.LTGRAY);
-            canvas.drawText("HP: " + f.baseHp + "  ATK: " + f.baseAttack, tx, r.top + r.height() * 0.46f, paint);
+            canvas.drawText("HP: " + f.baseHp + "  ATK: " + f.baseAttack, tx, r.top + r.height() * 0.57f, paint);
 
             paint.setFakeBoldText(true);
-            paint.setTextSize(viewH * 0.024f);
+            paint.setTextSize(viewH * 0.023f);
             if (selected) {
                 paint.setColor(Color.rgb(0, 230, 118));
-                canvas.drawText("SEÇİLİ ✓", tx, r.bottom - r.height() * 0.15f, paint);
+                canvas.drawText("SEÇİLİ ✓", tx, r.bottom - r.height() * 0.14f, paint);
             } else if (unlocked) {
                 paint.setColor(Color.WHITE);
-                canvas.drawText("SEÇ", tx, r.bottom - r.height() * 0.15f, paint);
+                canvas.drawText("SEÇ", tx, r.bottom - r.height() * 0.14f, paint);
             } else {
                 paint.setColor(Color.rgb(255, 193, 7));
-                canvas.drawText("AÇ (" + f.unlockCost + " K)", tx, r.bottom - r.height() * 0.15f, paint);
+                canvas.drawText("AÇ (" + f.unlockCost + " K)", tx, r.bottom - r.height() * 0.14f, paint);
             }
         }
+
+        // Page navigation for 12 fighters (Page 1/2 & Page 2/2)
+        drawGlossyPill(canvas, btnCharPrev, "<", Color.rgb(66, 155, 245), Color.rgb(34, 108, 196));
+        drawGlossyPill(canvas, btnCharNext, ">", Color.rgb(66, 155, 245), Color.rgb(34, 108, 196));
+        drawOutlinedText(canvas, (charPage + 1) + " / 2", viewW * 0.5f, viewH * 0.822f, viewH * 0.042f,
+                Color.WHITE, Color.BLACK, 5f);
     }
 
     private void drawShopScreen(Canvas canvas) {
@@ -1212,8 +1233,21 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
                 setScreen(Screen.MAIN_MENU);
                 return;
             }
-            for (int i = 0; i < FighterProfile.PLAYABLE.length; i++) {
-                if (gridCards[i].contains(tx, ty)) {
+            if (btnCharPrev.contains(tx, ty)) {
+                sound.playUiClick();
+                charPage = (charPage == 0) ? 1 : 0;
+                return;
+            }
+            if (btnCharNext.contains(tx, ty)) {
+                sound.playUiClick();
+                charPage = (charPage == 1) ? 0 : 1;
+                return;
+            }
+            int pageStart = charPage * 8;
+            int pageEnd = Math.min(FighterProfile.PLAYABLE.length, pageStart + 8);
+            for (int slot = 0; slot < (pageEnd - pageStart); slot++) {
+                int i = pageStart + slot;
+                if (gridCards[slot].contains(tx, ty)) {
                     sound.playUiClick();
                     if (progress.isCharUnlocked(i)) {
                         progress.setSelectedCharacter(i);

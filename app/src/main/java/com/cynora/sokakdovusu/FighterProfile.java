@@ -2,10 +2,16 @@ package com.cynora.sokakdovusu;
 
 import android.graphics.Color;
 
+import java.util.Locale;
+
 public class FighterProfile {
     public final int id;
     public final String spriteKey;
+    public final String nameTr;
+    public final String nameEn;
     public final String name;
+    public final String titleTr;
+    public final String titleEn;
     public final String title;
     public final int baseHp;
     public final int baseAttack;
@@ -14,11 +20,17 @@ public class FighterProfile {
     public final int unlockCost;
     public final int accentColor;
 
+    public static boolean isTurkish() {
+        return "tr".equalsIgnoreCase(Locale.getDefault().getLanguage());
+    }
+
     public FighterProfile(
             int id,
             String spriteKey,
-            String name,
-            String title,
+            String nameTr,
+            String nameEn,
+            String titleTr,
+            String titleEn,
             int baseHp,
             int baseAttack,
             float moveSpeed,
@@ -28,8 +40,13 @@ public class FighterProfile {
     ) {
         this.id = id;
         this.spriteKey = spriteKey;
-        this.name = name;
-        this.title = title;
+        this.nameTr = nameTr;
+        this.nameEn = nameEn;
+        this.titleTr = titleTr;
+        this.titleEn = titleEn;
+        boolean tr = isTurkish();
+        this.name = tr ? nameTr : nameEn;
+        this.title = tr ? titleTr : titleEn;
         this.baseHp = baseHp;
         this.baseAttack = baseAttack;
         this.moveSpeed = moveSpeed;
@@ -38,22 +55,26 @@ public class FighterProfile {
         this.accentColor = accentColor;
     }
 
-    // 8 playable characters (original Cemo + 7 newly playable characters!)
+    // 12 playable fighters with cool bilingual (TR + EN) names
     public static final FighterProfile[] PLAYABLE = new FighterProfile[] {
-            new FighterProfile(0, "cemo", "CEMO", "Mahalle Kahramanı", 120, 16, 360f, 1.08f, 0, Color.rgb(255, 193, 7)),
-            new FighterProfile(1, "cemo_bat", "SOPALI CEMO", "Sopa Ustası", 135, 20, 345f, 1.02f, 0, Color.rgb(255, 138, 0)),
-            new FighterProfile(2, "cemo_axe", "BALTALI CEMO", "Ağır Darbe", 145, 24, 330f, 0.96f, 180, Color.rgb(244, 67, 54)),
-            new FighterProfile(3, "kabadayi_riza", "KABADAYI RIZA", "Eski Toprak", 165, 22, 320f, 0.94f, 250, Color.rgb(211, 47, 47)),
-            new FighterProfile(4, "diva_sevim", "DİVA SEVİM", "Hız Kraliçesi", 115, 19, 430f, 1.24f, 320, Color.rgb(233, 30, 99)),
-            new FighterProfile(5, "donerci_kemal", "DÖNERCİ KEMAL", "Usta Bıçak", 155, 25, 340f, 1.05f, 400, Color.rgb(255, 112, 67)),
-            new FighterProfile(6, "demir_tahsin", "DEMİR TAHSİN", "Sanayi Devi", 190, 26, 300f, 0.92f, 480, Color.rgb(0, 188, 212)),
-            new FighterProfile(7, "patron", "PATRON", "Yeraltı Lideri", 200, 28, 355f, 1.12f, 600, Color.rgb(171, 71, 188))
+            new FighterProfile(0, "cemo", "KAAN", "KAAN", "Sokak Savaşçısı", "Street Striker", 120, 16, 360f, 1.08f, 0, Color.rgb(255, 193, 7)),
+            new FighterProfile(1, "cemo_bat", "KAYA", "KAYA", "Demir Sopa", "Iron Bat", 135, 20, 345f, 1.02f, 0, Color.rgb(255, 138, 0)),
+            new FighterProfile(2, "cemo_axe", "BARAN", "BARAN", "Ağır Balta", "Heavy Axe", 145, 24, 330f, 0.96f, 180, Color.rgb(244, 67, 54)),
+            new FighterProfile(3, "kabadayi_riza", "ARSLAN", "ARSLAN", "Sokak Efsanesi", "Street Legend", 165, 22, 325f, 0.95f, 240, Color.rgb(211, 47, 47)),
+            new FighterProfile(4, "diva_sevim", "MİRA", "MIRA", "Gölge Kraliçe", "Shadow Queen", 120, 19, 430f, 1.24f, 300, Color.rgb(233, 30, 99)),
+            new FighterProfile(5, "donerci_kemal", "VOLKAN", "VOLKAN", "Alev Bıçağı", "Flame Blade", 155, 25, 345f, 1.05f, 360, Color.rgb(255, 112, 67)),
+            new FighterProfile(6, "demir_tahsin", "DEMİR", "IRON", "Çelik Dev", "Steel Titan", 190, 26, 305f, 0.92f, 420, Color.rgb(0, 188, 212)),
+            new FighterProfile(7, "patron", "VİCTOR", "VICTOR", "Yeraltı Lideri", "Underworld Boss", 200, 28, 355f, 1.12f, 500, Color.rgb(171, 71, 188)),
+            new FighterProfile(8, "bas_koruma_cenk", "CENK", "AXEL", "Elit Koruma", "Elite Guard", 210, 27, 340f, 1.08f, 560, Color.rgb(66, 165, 245)),
+            new FighterProfile(9, "cambaz_bulent", "RÜZGAR", "ZEPHYR", "Gölge Cambaz", "Shadow Acrobat", 145, 24, 460f, 1.30f, 620, Color.rgb(38, 198, 218)),
+            new FighterProfile(10, "atesci", "ATEŞ", "BLAZE", "Ateş Savaşçısı", "Pyro Striker", 175, 30, 365f, 1.14f, 700, Color.rgb(255, 87, 34)),
+            new FighterProfile(11, "kaptan_dumen", "KAPTAN", "CAPTAIN", "Liman Kralı", "Harbor King", 225, 32, 330f, 1.06f, 800, Color.rgb(255, 215, 64))
     };
 
     public static final FighterProfile ENEMY_SERSERI =
-            new FighterProfile(100, "serseri", "SERSERİ", "Sokak Çetesi", 55, 8, 185f, 0.85f, 0, Color.LTGRAY);
+            new FighterProfile(100, "serseri", "SERSERİ", "THUG", "Sokak Çetesi", "Street Gang", 55, 8, 185f, 0.85f, 0, Color.LTGRAY);
     public static final FighterProfile ENEMY_SOPALI =
-            new FighterProfile(101, "sopali", "SOPALI", "Mahalle Belası", 75, 11, 195f, 0.88f, 0, Color.rgb(255, 152, 0));
+            new FighterProfile(101, "sopali", "SOPALI", "BRUISER", "Mahalle Belası", "Alley Bruiser", 75, 11, 195f, 0.88f, 0, Color.rgb(255, 152, 0));
 
     public static FighterProfile getById(int id) {
         if (id < 0 || id >= PLAYABLE.length) return PLAYABLE[0];
@@ -62,14 +83,14 @@ public class FighterProfile {
 
     public static FighterProfile getBossForLevel(int level) {
         switch (level) {
-            case 0: return PLAYABLE[3]; // Kabadayı Rıza
-            case 1: return PLAYABLE[5]; // Dönerci Kemal
-            case 2: return PLAYABLE[3]; // Kabadayı Rıza
-            case 3: return PLAYABLE[6]; // Demir Tahsin
-            case 4: return PLAYABLE[4]; // Diva Sevim
-            case 5: return PLAYABLE[5]; // Dönerci Kemal
-            case 6: return PLAYABLE[6]; // Demir Tahsin
-            default: return PLAYABLE[7]; // Patron
+            case 0: return PLAYABLE[3];  // ARSLAN
+            case 1: return PLAYABLE[5];  // VOLKAN
+            case 2: return PLAYABLE[11]; // KAPTAN / CAPTAIN
+            case 3: return PLAYABLE[6];  // DEMİR / IRON
+            case 4: return PLAYABLE[4];  // MİRA / MIRA
+            case 5: return PLAYABLE[9];  // RÜZGAR / ZEPHYR
+            case 6: return PLAYABLE[8];  // CENK / AXEL
+            default: return PLAYABLE[7]; // VİCTOR / VICTOR
         }
     }
 }

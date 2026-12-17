@@ -34,9 +34,9 @@ public class PlayerProgress {
         selectedLevel = prefs.getInt("selected_level", 0);
         soundEnabled = prefs.getBoolean("sound_enabled", true);
         inviteCode = prefs.getString("invite_code", null);
-        if (inviteCode == null || inviteCode.isEmpty()) {
+        if (inviteCode == null || inviteCode.isEmpty() || inviteCode.startsWith("CEMO-")) {
             int num = 1000 + new java.util.Random().nextInt(9000);
-            inviteCode = "CEMO-" + num;
+            inviteCode = "FURY-" + num;
             prefs.edit().putString("invite_code", inviteCode).apply();
         }
         redeemedFriendCode = prefs.getBoolean("redeemed_friend_code", false);
