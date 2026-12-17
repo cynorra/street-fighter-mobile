@@ -55,9 +55,9 @@ public class FighterProfile {
         this.accentColor = accentColor;
     }
 
-    // 12 playable fighters with cool bilingual (TR + EN) names
+    // 16 playable fighters (2 full pages of 8) with cool bilingual (TR + EN) names
     public static final FighterProfile[] PLAYABLE = new FighterProfile[] {
-            new FighterProfile(0, "cemo", "KAAN", "KAAN", "Sokak Savaşçısı", "Street Striker", 120, 16, 360f, 1.08f, 0, Color.rgb(255, 193, 7)),
+            new FighterProfile(0, "kaan", "KAAN", "KAAN", "Sokak Savaşçısı", "Street Striker", 120, 16, 360f, 1.08f, 0, Color.rgb(0, 229, 255)),
             new FighterProfile(1, "cemo_bat", "KAYA", "KAYA", "Demir Sopa", "Iron Bat", 135, 20, 345f, 1.02f, 0, Color.rgb(255, 138, 0)),
             new FighterProfile(2, "cemo_axe", "BARAN", "BARAN", "Ağır Balta", "Heavy Axe", 145, 24, 330f, 0.96f, 180, Color.rgb(244, 67, 54)),
             new FighterProfile(3, "kabadayi_riza", "ARSLAN", "ARSLAN", "Sokak Efsanesi", "Street Legend", 165, 22, 325f, 0.95f, 240, Color.rgb(211, 47, 47)),
@@ -68,7 +68,11 @@ public class FighterProfile {
             new FighterProfile(8, "bas_koruma_cenk", "CENK", "AXEL", "Elit Koruma", "Elite Guard", 210, 27, 340f, 1.08f, 560, Color.rgb(66, 165, 245)),
             new FighterProfile(9, "cambaz_bulent", "RÜZGAR", "ZEPHYR", "Gölge Cambaz", "Shadow Acrobat", 145, 24, 460f, 1.30f, 620, Color.rgb(38, 198, 218)),
             new FighterProfile(10, "atesci", "ATEŞ", "BLAZE", "Ateş Savaşçısı", "Pyro Striker", 175, 30, 365f, 1.14f, 700, Color.rgb(255, 87, 34)),
-            new FighterProfile(11, "kaptan_dumen", "KAPTAN", "CAPTAIN", "Liman Kralı", "Harbor King", 225, 32, 330f, 1.06f, 800, Color.rgb(255, 215, 64))
+            new FighterProfile(11, "kaptan_dumen", "KAPTAN", "CAPTAIN", "Liman Kralı", "Harbor King", 225, 32, 330f, 1.06f, 800, Color.rgb(255, 215, 64)),
+            new FighterProfile(12, "bombaci_yasar", "TİMUR", "TITAN", "Yıkım Ustası", "Demolition Pro", 215, 31, 320f, 1.02f, 880, Color.rgb(255, 110, 64)),
+            new FighterProfile(13, "tilki_nuri", "TİLKİ", "FOX", "Hızlı Gölge", "Swift Rogue", 150, 27, 470f, 1.32f, 940, Color.rgb(255, 196, 0)),
+            new FighterProfile(14, "balikci_hasan", "POYRAZ", "STORM", "Fırtına Savaşçısı", "Storm Brawler", 205, 29, 350f, 1.10f, 1020, Color.rgb(41, 182, 246)),
+            new FighterProfile(15, "kazanci_bekir", "KARTAL", "HAWK", "Çelik Kırıcı", "Iron Crusher", 240, 35, 335f, 1.08f, 1200, Color.rgb(239, 83, 80))
     };
 
     public static final FighterProfile ENEMY_SERSERI =
