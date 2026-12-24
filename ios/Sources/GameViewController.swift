@@ -17,6 +17,16 @@ final class GameViewController: UIViewController, GameViewDelegate {
         adManager.attachBannerAndStart()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        SoundEngine.shared.updateMusicState()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        SoundEngine.shared.stopMusic()
+    }
+
     override var prefersStatusBarHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
 
@@ -38,7 +48,11 @@ final class GameViewController: UIViewController, GameViewDelegate {
             ? "Sokak Dövüşü: Şehir Efsanesi oynuyorum! Davet kodum: \(code) — İndir: \(AdConfig.appStoreShareUrl)"
             : "I'm playing Street Fight: Urban Brawl! Invite code: \(code) — Play: \(AdConfig.appStoreShareUrl)"
         let avc = UIActivityViewController(activityItems: [msg], applicationActivities: nil)
-        avc.popoverPresentationController?.sourceView = view
+        if let pop = avc.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            pop.permittedArrowDirections = []
+        }
         present(avc, animated: true)
     }
 
@@ -52,5 +66,13 @@ final class GameViewController: UIViewController, GameViewDelegate {
         if let url = URL(string: AdConfig.privacyPolicyUrl) {
             UIApplication.shared.open(url)
         }
+    }
+
+    func isAdPrivacyOptionsRequired() -> Bool {
+        adManager.isPrivacyOptionsRequired
+    }
+
+    func gameDidRequestAdPrivacy() {
+        adManager.showPrivacyOptionsForm()
     }
 }

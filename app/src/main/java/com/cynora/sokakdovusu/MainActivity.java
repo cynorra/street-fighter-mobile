@@ -1,6 +1,8 @@
 package com.cynora.sokakdovusu;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -87,6 +89,29 @@ public class MainActivity extends Activity {
                         runOnUiThread(MainActivity.this::hideSystemUI);
                     }
                 });
+            }
+
+            @Override
+            public void onOpenPrivacyPolicy() {
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://cynorra.github.io/sokak-dovusu/privacy.html")));
+                    } catch (Throwable ignored) {
+                    }
+                });
+            }
+
+            @Override
+            public boolean isAdPrivacyOptionsRequired() {
+                return adManager != null && adManager.isPrivacyOptionsRequired();
+            }
+
+            @Override
+            public void onOpenAdPrivacyOptions() {
+                if (adManager != null) {
+                    adManager.showPrivacyOptionsForm(() -> runOnUiThread(MainActivity.this::hideSystemUI));
+                }
             }
         });
 

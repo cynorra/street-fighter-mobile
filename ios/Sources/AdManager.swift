@@ -1,6 +1,7 @@
 import UIKit
 import AppTrackingTransparency
 import GoogleMobileAds
+import UserMessagingPlatform
 
 final class AdManager: NSObject, GADFullScreenContentDelegate {
     private weak var rootVC: UIViewController?
@@ -17,6 +18,10 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
         super.init()
     }
 
+    var isPrivacyOptionsRequired: Bool {
+        UMPConsentInformation.sharedInstance.privacyOptionsRequirementStatus == .required
+    }
+
     func attachBannerAndStart() {
         guard let vc = rootVC else { return }
         let banner = GADBannerView(adSize: GADAdSizeBanner)
@@ -30,8 +35,21 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
         ])
         self.bannerView = banner
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            self?.requestTrackingThenStartAds()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.requestUmpThenAttAndStartAds()
+        }
+    }
+
+    private func requestUmpThenAttAndStartAds() {
+        guard let vc = rootVC else { return }
+        let params = UMPRequestParameters()
+        UMPConsentInformation.sharedInstance.requestConsentInfoUpdate(with: params) { [weak self] _ in
+            UMPConsentForm.loadAndPresentIfRequired(from: vc) { [weak self] _ in
+                self?.requestTrackingThenStartAds()
+            }
+        }
+        if UMPConsentInformation.sharedInstance.canRequestAds {
+            requestTrackingThenStartAds()
         }
     }
 
@@ -49,6 +67,7 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
 
     private func startMobileAdsOnce() {
         guard !started else { return }
+        guard UMPConsentInformation.sharedInstance.canRequestAds else { return }
         started = true
         GADMobileAds.sharedInstance().start { [weak self] _ in
             DispatchQueue.main.async {
@@ -57,6 +76,11 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
                 self?.loadRewardedInterstitial()
             }
         }
+    }
+
+    func showPrivacyOptionsForm() {
+        guard let vc = rootVC else { return }
+        UMPConsentForm.presentPrivacyOptionsForm(from: vc) { _ in }
     }
 
     func setBannerVisible(_ visible: Bool) {

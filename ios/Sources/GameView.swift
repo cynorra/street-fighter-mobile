@@ -46,6 +46,8 @@ protocol GameViewDelegate: AnyObject {
     func gameDidRequestInvite(code: String)
     func gameDidRequestReview()
     func gameDidRequestPrivacyPolicy()
+    func isAdPrivacyOptionsRequired() -> Bool
+    func gameDidRequestAdPrivacy()
 }
 
 final class GameView: UIView {
@@ -200,8 +202,10 @@ final class GameView: UIView {
             if hypot(pickups[i].x - player.x, pickups[i].y - player.y) < 55 {
                 if pickups[i].isHeart {
                     player.hp = min(player.maxHp, player.hp + 25)
+                    SoundEngine.shared.playHeart()
                 } else {
                     PlayerProgress.shared.coins += 15
+                    SoundEngine.shared.playCoin()
                 }
                 pickups.remove(at: i)
             } else if pickups[i].life <= 0 {
@@ -238,6 +242,11 @@ final class GameView: UIView {
             rage = 0
             shockwaveRadius = 30
             flashAlpha = 0.6
+            SoundEngine.shared.playUlti()
+        } else if mult > 1.1 {
+            SoundEngine.shared.playKick()
+        } else {
+            SoundEngine.shared.playHit()
         }
         player.attackTimer = 0.24
         let baseDmg = Int(CGFloat(player.damage) * mult)
@@ -270,7 +279,13 @@ final class GameView: UIView {
         guard player.dashCooldown <= 0 else { return }
         player.dashTimer = 0.22
         player.dashCooldown = 1.1
+        SoundEngine.shared.playDash()
     }
+
+    private var safeL: CGFloat { max(18, safeAreaInsets.left + 8) }
+    private var safeR: CGFloat { max(18, safeAreaInsets.right + 8) }
+    private var safeT: CGFloat { max(16, safeAreaInsets.top + 6) }
+    private var safeB: CGFloat { max(16, safeAreaInsets.bottom + 8) }
 
     // MARK: - Drawing
     override func draw(_ rect: CGRect) {
@@ -305,33 +320,37 @@ final class GameView: UIView {
     }
 
     private func drawMenu(_ ctx: CGContext, w: CGFloat, h: CGFloat) {
-        drawButton(ctx, rect: CGRect(x: 20, y: 18, width: 170, height: 42), color: .systemTeal, title: tr ? "DAVET (+200 K)" : "INVITE (+200 K)") {
+        drawButton(ctx, rect: CGRect(x: safeL, y: safeT, width: 170, height: 42), color: .systemTeal, title: tr ? "DAVET (+200 K)" : "INVITE (+200 K)") {
+            SoundEngine.shared.playClick()
             self.delegate?.gameDidRequestInvite(code: PlayerProgress.shared.inviteCode)
         }
         let dot = PlayerProgress.shared.canClaimDaily() ? " •" : ""
-        drawButton(ctx, rect: CGRect(x: 202, y: 18, width: 190, height: 42), color: .systemOrange, title: (tr ? "GÜNLÜK & GÖREV" : "DAILY & QUESTS") + dot) {
+        drawButton(ctx, rect: CGRect(x: safeL + 182, y: safeT, width: 190, height: 42), color: .systemOrange, title: (tr ? "GÜNLÜK & GÖREV" : "DAILY & QUESTS") + dot) {
+            SoundEngine.shared.playClick()
             self.screen = .quests
         }
 
-        drawCenteredText(tr ? "SOKAK DÖVÜŞÜ" : "STREET FIGHT", in: CGRect(x: 20, y: h * 0.18, width: w * 0.54, height: 64), size: 42, color: .systemYellow)
-        drawCenteredText(tr ? "Şehir Efsanesi" : "Urban Brawl", in: CGRect(x: 20, y: h * 0.34, width: w * 0.54, height: 32), size: 20, color: .white)
+        drawCenteredText(tr ? "SOKAK DÖVÜŞÜ" : "STREET FIGHT", in: CGRect(x: safeL, y: h * 0.18, width: w * 0.54, height: 64), size: 42, color: .systemYellow)
+        drawCenteredText(tr ? "Şehir Efsanesi" : "Urban Brawl", in: CGRect(x: safeL, y: h * 0.34, width: w * 0.54, height: 32), size: 20, color: .white)
 
         if let hero = SpriteAtlas.shared.frameImage(sheetName: FighterProfile.roster[PlayerProgress.shared.selectedFighter].id, index: 0) {
-            hero.draw(in: CGRect(x: w * 0.18, y: h * 0.45, width: 120, height: 150))
+            hero.draw(in: CGRect(x: safeL + w * 0.15, y: h * 0.45, width: 120, height: 150))
         }
 
-        let bx = w * 0.62, bw = w * 0.32, bh: CGFloat = 46, gap: CGFloat = 10
+        let bw = min(280, (w - safeL - safeR) * 0.34)
+        let bx = w - safeR - bw
+        let bh: CGFloat = 44, gap: CGFloat = 9
         let items: [(String, UIColor, () -> Void)] = [
-            (tr ? "OYNA" : "PLAY", .systemGreen, { self.startStage(PlayerProgress.shared.unlockedLevel - 1) }),
-            (tr ? "HARİTA" : "MAP", .systemBlue, { self.screen = .map }),
-            (tr ? "DÖVÜŞÇÜLER" : "FIGHTERS", .systemPink, { self.screen = .fighters }),
-            (tr ? "MAĞAZA" : "SHOP", .systemOrange, { self.screen = .shop }),
-            (tr ? "AYARLAR" : "SETTINGS", .systemPurple, { self.screen = .settings })
+            (tr ? "OYNA" : "PLAY", .systemGreen, { SoundEngine.shared.playClick(); self.startStage(PlayerProgress.shared.unlockedLevel - 1) }),
+            (tr ? "HARİTA" : "MAP", .systemBlue, { SoundEngine.shared.playClick(); self.screen = .map }),
+            (tr ? "DÖVÜŞÇÜLER" : "FIGHTERS", .systemPink, { SoundEngine.shared.playClick(); self.screen = .fighters }),
+            (tr ? "MAĞAZA" : "SHOP", .systemOrange, { SoundEngine.shared.playClick(); self.screen = .shop }),
+            (tr ? "AYARLAR" : "SETTINGS", .systemPurple, { SoundEngine.shared.playClick(); self.screen = .settings })
         ]
         for (idx, it) in items.enumerated() {
-            drawButton(ctx, rect: CGRect(x: bx, y: h * 0.16 + CGFloat(idx) * (bh + gap), width: bw, height: bh), color: it.1, title: it.0, action: it.2)
+            drawButton(ctx, rect: CGRect(x: bx, y: max(safeT + 46, h * 0.15) + CGFloat(idx) * (bh + gap), width: bw, height: bh), color: it.1, title: it.0, action: it.2)
         }
-        drawCenteredText("v3.3.1", in: CGRect(x: w - 90, y: h - 30, width: 80, height: 22), size: 13, color: UIColor.white.withAlphaComponent(0.75))
+        drawCenteredText("v3.4.0", in: CGRect(x: w - safeR - 72, y: h - safeB - 18, width: 72, height: 20), size: 13, color: UIColor.white.withAlphaComponent(0.75))
     }
 
     private func drawMap(_ ctx: CGContext, w: CGFloat, h: CGFloat) {
@@ -350,19 +369,23 @@ final class GameView: UIView {
 
     private func drawFighters(_ ctx: CGContext, w: CGFloat, h: CGFloat) {
         drawBackHeader(ctx, w: w, title: tr ? "DÖVÜŞÇÜLER (\(fighterPage + 1)/2)" : "FIGHTERS (\(fighterPage + 1)/2)")
-        drawButton(ctx, rect: CGRect(x: w - 160, y: 18, width: 140, height: 38), color: .systemIndigo, title: fighterPage == 0 ? "2/2 →" : "← 1/2") {
+        drawButton(ctx, rect: CGRect(x: w - safeR - 132, y: safeT, width: 132, height: 38), color: .systemIndigo, title: fighterPage == 0 ? "2/2 →" : "← 1/2") {
+            SoundEngine.shared.playClick()
             self.fighterPage = 1 - self.fighterPage
         }
         let startIdx = fighterPage * 8
-        let cw = (w - 100) / 4, ch: CGFloat = 105
+        let usableW = w - safeL - safeR - 24
+        let cw = usableW / 4
+        let ch = min(112, (h - safeT - safeB - 125) / 2)
         for j in 0..<8 {
             let idx = startIdx + j
             let prof = FighterProfile.roster[idx]
             let unlocked = PlayerProgress.shared.isFighterUnlocked(idx)
             let selected = PlayerProgress.shared.selectedFighter == idx
             let col: UIColor = selected ? .systemGreen : (unlocked ? .systemBlue : .darkGray)
-            let label = unlocked ? prof.displayName(tr: tr) : "\(prof.displayName(tr: tr)) (\(prof.price)K)"
-            drawButton(ctx, rect: CGRect(x: 40 + CGFloat(j % 4) * (cw + 8), y: 85 + CGFloat(j / 4) * (ch + 14), width: cw, height: ch), color: col, title: label) {
+            let cardRect = CGRect(x: safeL + CGFloat(j % 4) * (cw + 8), y: safeT + 56 + CGFloat(j / 4) * (ch + 12), width: cw, height: ch)
+            buttons.append((cardRect, {
+                SoundEngine.shared.playClick()
                 if unlocked {
                     PlayerProgress.shared.selectedFighter = idx
                 } else if PlayerProgress.shared.coins >= prof.price {
@@ -372,7 +395,18 @@ final class GameView: UIView {
                 } else {
                     self.showToast(self.tr ? "Yetersiz Altın!" : "Not enough coins!")
                 }
+            }))
+            let path = UIBezierPath(roundedRect: cardRect, cornerRadius: 12)
+            col.setFill(); path.fill()
+            UIColor.black.withAlphaComponent(0.8).setStroke(); path.lineWidth = 2.5; path.stroke()
+
+            let portSize = min(cardRect.height * 0.54, cardRect.width * 0.42)
+            if let img = SpriteAtlas.shared.frameImage(sheetName: prof.id, index: 0) {
+                img.draw(in: CGRect(x: cardRect.midX - portSize / 2, y: cardRect.minY + 6, width: portSize, height: portSize))
             }
+            let nameLabel = unlocked ? prof.displayName(tr: tr) : "🔒 \(prof.displayName(tr: tr)) (\(prof.price)K)"
+            drawCenteredText(nameLabel, in: CGRect(x: cardRect.minX + 4, y: cardRect.maxY - 38, width: cardRect.width - 8, height: 18), size: 13, color: .white)
+            drawCenteredText(prof.displayTitle(tr: tr), in: CGRect(x: cardRect.minX + 4, y: cardRect.maxY - 20, width: cardRect.width - 8, height: 16), size: 10, color: UIColor.white.withAlphaComponent(0.85))
         }
     }
 
@@ -426,20 +460,41 @@ final class GameView: UIView {
 
     private func drawSettings(_ ctx: CGContext, w: CGFloat, h: CGFloat) {
         drawBackHeader(ctx, w: w, title: tr ? "AYARLAR" : "SETTINGS")
-        drawButton(ctx, rect: CGRect(x: 40, y: 95, width: w * 0.44, height: 54), color: .systemBlue, title: (tr ? "SES EFEKTİ: " : "SFX SOUND: ") + (PlayerProgress.shared.soundEnabled ? "ON" : "OFF")) {
+        let colW = (w - safeL - safeR - 24) * 0.48
+        let leftX = safeL + 4
+        let rightX = w - safeR - colW - 4
+        let topY = safeT + 66
+        drawButton(ctx, rect: CGRect(x: leftX, y: topY, width: colW, height: 50), color: .systemBlue, title: (tr ? "SES EFEKTİ: " : "SFX SOUND: ") + (PlayerProgress.shared.soundEnabled ? "ON" : "OFF")) {
             PlayerProgress.shared.soundEnabled.toggle()
+            SoundEngine.shared.playClick()
         }
-        drawButton(ctx, rect: CGRect(x: w * 0.52, y: 95, width: w * 0.44, height: 54), color: .systemPurple, title: (tr ? "MÜZİK: " : "MUSIC: ") + (PlayerProgress.shared.musicEnabled ? "ON" : "OFF")) {
+        drawButton(ctx, rect: CGRect(x: rightX, y: topY, width: colW, height: 50), color: .systemPurple, title: (tr ? "MÜZİK: " : "MUSIC: ") + (PlayerProgress.shared.musicEnabled ? "ON" : "OFF")) {
             PlayerProgress.shared.musicEnabled.toggle()
+            SoundEngine.shared.updateMusicState()
+            SoundEngine.shared.playClick()
         }
-        drawButton(ctx, rect: CGRect(x: 40, y: 165, width: w * 0.44, height: 54), color: .systemTeal, title: tr ? "DİL: TÜRKÇE (TR)" : "LANGUAGE: ENGLISH (EN)") {
+        drawButton(ctx, rect: CGRect(x: leftX, y: topY + 62, width: colW, height: 50), color: .systemTeal, title: tr ? "DİL: TÜRKÇE (TR)" : "LANGUAGE: ENGLISH (EN)") {
             PlayerProgress.shared.isTurkish.toggle()
+            SoundEngine.shared.playClick()
         }
-        drawButton(ctx, rect: CGRect(x: w * 0.52, y: 165, width: w * 0.44, height: 54), color: .systemPink, title: tr ? "UYGULAMAYI DEĞERLENDİR ♥" : "RATE APP ♥") {
+        drawButton(ctx, rect: CGRect(x: rightX, y: topY + 62, width: colW, height: 50), color: .systemPink, title: tr ? "UYGULAMAYI DEĞERLENDİR ♥" : "RATE APP ♥") {
+            SoundEngine.shared.playClick()
             self.delegate?.gameDidRequestReview()
         }
-        drawButton(ctx, rect: CGRect(x: w * 0.28, y: 235, width: w * 0.44, height: 48), color: .darkGray, title: tr ? "GİZLİLİK POLİTİKASI" : "PRIVACY POLICY") {
-            self.delegate?.gameDidRequestPrivacyPolicy()
+        if delegate?.isAdPrivacyOptionsRequired() == true {
+            drawButton(ctx, rect: CGRect(x: leftX, y: topY + 124, width: colW, height: 46), color: .darkGray, title: tr ? "GİZLİLİK POLİTİKASI" : "PRIVACY POLICY") {
+                SoundEngine.shared.playClick()
+                self.delegate?.gameDidRequestPrivacyPolicy()
+            }
+            drawButton(ctx, rect: CGRect(x: rightX, y: topY + 124, width: colW, height: 46), color: .systemGray, title: tr ? "REKLAM GİZLİLİĞİ (GDPR)" : "AD PRIVACY (GDPR)") {
+                SoundEngine.shared.playClick()
+                self.delegate?.gameDidRequestAdPrivacy()
+            }
+        } else {
+            drawButton(ctx, rect: CGRect(x: w * 0.28, y: topY + 124, width: w * 0.44, height: 46), color: .darkGray, title: tr ? "GİZLİLİK POLİTİKASI" : "PRIVACY POLICY") {
+                SoundEngine.shared.playClick()
+                self.delegate?.gameDidRequestPrivacyPolicy()
+            }
         }
     }
 
@@ -499,42 +554,45 @@ final class GameView: UIView {
             ctx.fill(bounds)
         }
 
-        // HUD
+        // HUD (Safe Area aware for Dynamic Island / Notch)
         let hpRatio = max(0, CGFloat(player.hp) / CGFloat(max(1, player.maxHp)))
-        drawPill(ctx, rect: CGRect(x: 20, y: 16, width: 220, height: 26), fill: .darkGray, title: "\(player.hp) / \(player.maxHp)", fontSize: 13)
+        drawPill(ctx, rect: CGRect(x: safeL, y: safeT, width: 210, height: 26), fill: .darkGray, title: "\(player.hp) / \(player.maxHp)", fontSize: 13)
         UIColor.systemGreen.setFill()
-        ctx.fill(CGRect(x: 22, y: 18, width: 216 * hpRatio, height: 6))
+        ctx.fill(CGRect(x: safeL + 2, y: safeT + 2, width: 206 * hpRatio, height: 6))
 
-        drawPill(ctx, rect: CGRect(x: 20, y: 46, width: 160, height: 18), fill: .darkGray, title: "RAGE \(Int(rage))%", fontSize: 11)
-        drawPill(ctx, rect: CGRect(x: w / 2 - 75, y: 16, width: 150, height: 30), fill: UIColor.black.withAlphaComponent(0.7), title: "\(tr ? "DALGA" : "WAVE") \(wave)/\(maxWaves)", fontSize: 14)
+        drawPill(ctx, rect: CGRect(x: safeL, y: safeT + 30, width: 160, height: 18), fill: .darkGray, title: "RAGE \(Int(rage))%", fontSize: 11)
+        drawPill(ctx, rect: CGRect(x: w / 2 - 75, y: safeT, width: 150, height: 30), fill: UIColor.black.withAlphaComponent(0.7), title: "\(tr ? "DALGA" : "WAVE") \(wave)/\(maxWaves)", fontSize: 14)
 
         if combo >= 2 {
-            drawCenteredText("\(combo)x COMBO!", in: CGRect(x: w / 2 - 90, y: 54, width: 180, height: 32), size: 22, color: .systemYellow)
+            drawCenteredText("\(combo)x COMBO!", in: CGRect(x: w / 2 - 90, y: safeT + 38, width: 180, height: 32), size: 22, color: .systemYellow)
         }
 
-        drawButton(ctx, rect: CGRect(x: w - 62, y: 16, width: 42, height: 42), color: .darkGray, title: "||") {
+        drawButton(ctx, rect: CGRect(x: w - safeR - 44, y: safeT, width: 42, height: 42), color: .darkGray, title: "||") {
+            SoundEngine.shared.playClick()
             self.screen = .paused
             self.delegate?.gameDidToggleBanner(visible: true)
         }
 
-        // Virtual joystick visual
-        let jCenter = CGPoint(x: 95, y: h - 95)
+        // Virtual joystick visual (Safe Area aware)
+        let jCenter = CGPoint(x: safeL + 72, y: h - safeB - 72)
         UIColor.white.withAlphaComponent(0.22).setFill()
-        UIBezierPath(ovalIn: CGRect(x: jCenter.x - 58, y: jCenter.y - 58, width: 116, height: 116)).fill()
+        UIBezierPath(ovalIn: CGRect(x: jCenter.x - 56, y: jCenter.y - 56, width: 112, height: 112)).fill()
         UIColor.white.withAlphaComponent(0.55).setFill()
         UIBezierPath(ovalIn: CGRect(x: jCenter.x + joyDir.x * 32 - 22, y: jCenter.y + joyDir.y * 32 - 22, width: 44, height: 44)).fill()
 
-        // Action buttons
-        drawCircleButton(ctx, center: CGPoint(x: w - 95, y: h - 95), r: 44, color: .systemOrange, title: tr ? "VUR" : "HIT") {
+        // Action buttons (Safe Area aware)
+        let actX = w - safeR - 72
+        let actY = h - safeB - 72
+        drawCircleButton(ctx, center: CGPoint(x: actX, y: actY), r: 42, color: .systemOrange, title: tr ? "VUR" : "HIT") {
             self.performAttack(mult: 1.0, range: 95)
         }
-        drawCircleButton(ctx, center: CGPoint(x: w - 180, y: h - 62), r: 34, color: .systemBlue, title: tr ? "TEKME" : "KICK") {
+        drawCircleButton(ctx, center: CGPoint(x: actX - 86, y: actY + 26), r: 33, color: .systemBlue, title: tr ? "TEKME" : "KICK") {
             self.performAttack(mult: 1.35, range: 108)
         }
-        drawCircleButton(ctx, center: CGPoint(x: w - 175, y: h - 145), r: 32, color: .systemTeal, title: "DASH") {
+        drawCircleButton(ctx, center: CGPoint(x: actX - 80, y: actY - 52), r: 31, color: .systemTeal, title: "DASH") {
             self.performDash()
         }
-        drawCircleButton(ctx, center: CGPoint(x: w - 65, y: h - 185), r: 34, color: rage >= 100 ? .systemRed : .darkGray, title: "ULTI") {
+        drawCircleButton(ctx, center: CGPoint(x: actX + 24, y: actY - 92), r: 33, color: rage >= 100 ? .systemRed : .darkGray, title: "ULTI") {
             self.performAttack(mult: 2.5, range: 220, isUlti: true)
         }
     }
@@ -575,10 +633,11 @@ final class GameView: UIView {
     private func drawBackHeader(_ ctx: CGContext, w: CGFloat, title: String) {
         UIColor.black.withAlphaComponent(0.55).setFill()
         ctx.fill(bounds)
-        drawButton(ctx, rect: CGRect(x: 18, y: 18, width: 110, height: 40), color: .darkGray, title: tr ? "< GERİ" : "< BACK") {
+        drawButton(ctx, rect: CGRect(x: safeL, y: safeT, width: 110, height: 40), color: .darkGray, title: tr ? "< GERİ" : "< BACK") {
+            SoundEngine.shared.playClick()
             self.screen = .menu
         }
-        drawCenteredText(title, in: CGRect(x: 140, y: 20, width: w - 280, height: 38), size: 24, color: .systemYellow)
+        drawCenteredText(title, in: CGRect(x: safeL + 120, y: safeT + 2, width: w - safeL - safeR - 240, height: 38), size: 24, color: .systemYellow)
     }
 
     private func drawButton(_ ctx: CGContext, rect: CGRect, color: UIColor, title: String, action: @escaping () -> Void) {
@@ -655,7 +714,7 @@ final class GameView: UIView {
     }
 
     private func updateJoystick(_ pt: CGPoint) {
-        let c = CGPoint(x: 95, y: bounds.height - 95)
+        let c = CGPoint(x: safeL + 72, y: bounds.height - safeB - 72)
         let dx = pt.x - c.x, dy = pt.y - c.y
         let dist = max(1, hypot(dx, dy))
         let mag = min(1, dist / 55)

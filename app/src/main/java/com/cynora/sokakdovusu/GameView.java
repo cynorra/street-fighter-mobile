@@ -38,6 +38,9 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         void onSuggestReview();
         void onManualReviewClick();
         void onInviteFriendsClick(PlayerProgress progress, int highestLevel);
+        void onOpenPrivacyPolicy();
+        boolean isAdPrivacyOptionsRequired();
+        void onOpenAdPrivacyOptions();
     }
 
     private static class FloatingText {
@@ -802,7 +805,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         paint.setTextAlign(Paint.Align.RIGHT);
         paint.setTextSize(viewH * 0.030f);
         paint.setColor(Color.argb(210, 255, 255, 255));
-        canvas.drawText("v3.3.1", viewW - 18f, viewH - 14f, paint);
+        canvas.drawText("v3.4.0", viewW - 18f, viewH - 14f, paint);
     }
 
     private void drawMapScreen(Canvas canvas) {
@@ -1037,6 +1040,22 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         drawGlossyPill(canvas, subBtn4,
                 Strings.t("PLAY STORE'DA DEĞERLENDİR ♥", "RATE ON PLAY STORE ♥"),
                 Color.rgb(233, 64, 118), Color.rgb(176, 32, 82));
+
+        boolean showGdpr = hostListener != null && hostListener.isAdPrivacyOptionsRequired();
+        float rowY = subBtn3.bottom + viewH * 0.04f;
+        float rowH = subBtn3.height() * 0.88f;
+        if (showGdpr) {
+            RectF privRect = new RectF(subBtn3.left, rowY, subBtn3.right, rowY + rowH);
+            RectF gdprRect = new RectF(subBtn4.left, rowY, subBtn4.right, rowY + rowH);
+            drawGlossyPill(canvas, privRect, Strings.t("GİZLİLİK POLİTİKASI", "PRIVACY POLICY"),
+                    Color.rgb(74, 88, 102), Color.rgb(46, 56, 66));
+            drawGlossyPill(canvas, gdprRect, Strings.t("REKLAM GİZLİLİĞİ (GDPR)", "AD PRIVACY (GDPR)"),
+                    Color.rgb(96, 125, 139), Color.rgb(55, 71, 79));
+        } else {
+            RectF privRect = new RectF(viewW * 0.28f, rowY, viewW * 0.72f, rowY + rowH);
+            drawGlossyPill(canvas, privRect, Strings.t("GİZLİLİK POLİTİKASI", "PRIVACY POLICY"),
+                    Color.rgb(74, 88, 102), Color.rgb(46, 56, 66));
+        }
     }
 
     private void drawGameplayScene(Canvas canvas) {
@@ -1536,6 +1555,27 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
             } else if (subBtn4.contains(tx, ty)) {
                 sound.playUiClick();
                 if (hostListener != null) hostListener.onManualReviewClick();
+            } else {
+                boolean showGdpr = hostListener != null && hostListener.isAdPrivacyOptionsRequired();
+                float rowY = subBtn3.bottom + viewH * 0.04f;
+                float rowH = subBtn3.height() * 0.88f;
+                if (showGdpr) {
+                    RectF privRect = new RectF(subBtn3.left, rowY, subBtn3.right, rowY + rowH);
+                    RectF gdprRect = new RectF(subBtn4.left, rowY, subBtn4.right, rowY + rowH);
+                    if (privRect.contains(tx, ty)) {
+                        sound.playUiClick();
+                        if (hostListener != null) hostListener.onOpenPrivacyPolicy();
+                    } else if (gdprRect.contains(tx, ty)) {
+                        sound.playUiClick();
+                        if (hostListener != null) hostListener.onOpenAdPrivacyOptions();
+                    }
+                } else {
+                    RectF privRect = new RectF(viewW * 0.28f, rowY, viewW * 0.72f, rowY + rowH);
+                    if (privRect.contains(tx, ty)) {
+                        sound.playUiClick();
+                        if (hostListener != null) hostListener.onOpenPrivacyPolicy();
+                    }
+                }
             }
         } else if (screen == Screen.PAUSED || screen == Screen.LEVEL_COMPLETE || screen == Screen.GAME_OVER) {
             if (subBtn1.contains(tx, ty)) {

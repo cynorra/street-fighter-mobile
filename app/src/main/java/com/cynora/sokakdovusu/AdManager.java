@@ -167,6 +167,24 @@ public class AdManager {
         });
     }
 
+    public boolean isPrivacyOptionsRequired() {
+        return consentInformation != null
+                && consentInformation.getPrivacyOptionsRequirementStatus()
+                == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
+    }
+
+    public void showPrivacyOptionsForm(Runnable onDismiss) {
+        activity.runOnUiThread(() -> {
+            try {
+                UserMessagingPlatform.showPrivacyOptionsForm(activity, formError -> {
+                    if (onDismiss != null) onDismiss.run();
+                });
+            } catch (Throwable ignored) {
+                if (onDismiss != null) onDismiss.run();
+            }
+        });
+    }
+
     public void onResume() {
         if (bannerView != null) bannerView.resume();
     }
