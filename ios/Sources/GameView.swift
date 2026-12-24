@@ -42,6 +42,7 @@ struct Spark {
 protocol GameViewDelegate: AnyObject {
     func gameDidToggleBanner(visible: Bool)
     func gameDidRequestRewardedAd(onReward: @escaping () -> Void)
+    func gameDidRequestRewardedInterstitial(onReward: @escaping () -> Void)
     func gameDidRequestInvite(code: String)
     func gameDidRequestReview()
     func gameDidRequestPrivacyPolicy()
@@ -330,7 +331,7 @@ final class GameView: UIView {
         for (idx, it) in items.enumerated() {
             drawButton(ctx, rect: CGRect(x: bx, y: h * 0.16 + CGFloat(idx) * (bh + gap), width: bw, height: bh), color: it.1, title: it.0, action: it.2)
         }
-        drawCenteredText("v3.3.0", in: CGRect(x: w - 90, y: h - 30, width: 80, height: 22), size: 13, color: UIColor.white.withAlphaComponent(0.75))
+        drawCenteredText("v3.3.1", in: CGRect(x: w - 90, y: h - 30, width: 80, height: 22), size: 13, color: UIColor.white.withAlphaComponent(0.75))
     }
 
     private func drawMap(_ ctx: CGContext, w: CGFloat, h: CGFloat) {
@@ -555,11 +556,17 @@ final class GameView: UIView {
                 self.delegate?.gameDidToggleBanner(visible: false)
             }
         } else {
-            drawButton(ctx, rect: CGRect(x: w * 0.34, y: h * 0.42, width: w * 0.32, height: 48), color: .systemGreen, title: tr ? "TEKRAR OYNA" : "PLAY AGAIN") {
+            drawButton(ctx, rect: CGRect(x: w * 0.34, y: h * 0.36, width: w * 0.32, height: 46), color: .systemOrange, title: tr ? "🎬 BONUS +200 K" : "🎬 BONUS +200 K") {
+                self.delegate?.gameDidRequestRewardedInterstitial {
+                    PlayerProgress.shared.coins += 200
+                    self.showToast("+200 K!")
+                }
+            }
+            drawButton(ctx, rect: CGRect(x: w * 0.34, y: h * 0.50, width: w * 0.32, height: 46), color: .systemGreen, title: tr ? "TEKRAR OYNA" : "PLAY AGAIN") {
                 self.startStage(self.currentStage)
             }
         }
-        drawButton(ctx, rect: CGRect(x: w * 0.34, y: h * 0.58, width: w * 0.32, height: 48), color: .systemBlue, title: tr ? "ANA MENÜ" : "MAIN MENU") {
+        drawButton(ctx, rect: CGRect(x: w * 0.34, y: h * 0.64, width: w * 0.32, height: 46), color: .systemBlue, title: tr ? "ANA MENÜ" : "MAIN MENU") {
             self.screen = .menu
             self.delegate?.gameDidToggleBanner(visible: true)
         }

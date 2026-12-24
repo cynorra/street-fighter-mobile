@@ -28,6 +28,10 @@ final class GameViewController: UIViewController, GameViewDelegate {
         adManager.showRewarded(onReward: onReward, onUnavailable: {})
     }
 
+    func gameDidRequestRewardedInterstitial(onReward: @escaping () -> Void) {
+        adManager.showRewardedInterstitial(onReward: onReward, onUnavailable: {})
+    }
+
     func gameDidRequestInvite(code: String) {
         let tr = PlayerProgress.shared.isTurkish
         let msg = tr

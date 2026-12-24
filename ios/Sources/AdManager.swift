@@ -6,7 +6,9 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
     private weak var rootVC: UIViewController?
     private var bannerView: GADBannerView?
     private var rewardedAd: GADRewardedAd?
+    private var rewardedInterstitialAd: GADRewardedInterstitialAd?
     private var isLoadingRewarded = false
+    private var isLoadingRewardedInterstitial = false
     private var started = false
     private var onRewardDismiss: (() -> Void)?
 
@@ -52,6 +54,7 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
             DispatchQueue.main.async {
                 self?.bannerView?.load(GADRequest())
                 self?.loadRewarded()
+                self?.loadRewardedInterstitial()
             }
         }
     }
@@ -82,6 +85,33 @@ final class AdManager: NSObject, GADFullScreenContentDelegate {
             self.rewardedAd = nil
             self.onRewardDismiss = { [weak self] in
                 self?.loadRewarded()
+            }
+            ad.present(fromRootViewController: vc) {
+                onReward()
+            }
+        }
+    }
+
+    func loadRewardedInterstitial() {
+        guard !isLoadingRewardedInterstitial, rewardedInterstitialAd == nil else { return }
+        isLoadingRewardedInterstitial = true
+        GADRewardedInterstitialAd.load(withAdUnitID: AdConfig.rewardedInterstitialUnitId, request: GADRequest()) { [weak self] ad, _ in
+            self?.isLoadingRewardedInterstitial = false
+            self?.rewardedInterstitialAd = ad
+            self?.rewardedInterstitialAd?.fullScreenContentDelegate = self
+        }
+    }
+
+    func showRewardedInterstitial(onReward: @escaping () -> Void, onUnavailable: @escaping () -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let vc = self.rootVC, let ad = self.rewardedInterstitialAd else {
+                self?.loadRewardedInterstitial()
+                onUnavailable()
+                return
+            }
+            self.rewardedInterstitialAd = nil
+            self.onRewardDismiss = { [weak self] in
+                self?.loadRewardedInterstitial()
             }
             ad.present(fromRootViewController: vc) {
                 onReward()
