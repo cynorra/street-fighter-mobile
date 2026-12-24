@@ -45,6 +45,7 @@ protocol GameViewDelegate: AnyObject {
     func gameDidRequestRewardedInterstitial(onReward: @escaping () -> Void)
     func gameDidRequestInvite(code: String)
     func gameDidRequestReview()
+    func gameDidFinishMatch(victory: Bool)
     func gameDidRequestPrivacyPolicy()
     func isAdPrivacyOptionsRequired() -> Bool
     func gameDidRequestAdPrivacy()
@@ -189,6 +190,7 @@ final class GameView: UIView {
                             player.hp = 0
                             screen = .defeat
                             delegate?.gameDidToggleBanner(visible: true)
+                            delegate?.gameDidFinishMatch(victory: false)
                             return
                         }
                     }
@@ -232,6 +234,7 @@ final class GameView: UIView {
                 }
                 screen = .victory
                 delegate?.gameDidToggleBanner(visible: true)
+                delegate?.gameDidFinishMatch(victory: true)
             }
         }
     }
@@ -350,7 +353,7 @@ final class GameView: UIView {
         for (idx, it) in items.enumerated() {
             drawButton(ctx, rect: CGRect(x: bx, y: max(safeT + 46, h * 0.15) + CGFloat(idx) * (bh + gap), width: bw, height: bh), color: it.1, title: it.0, action: it.2)
         }
-        drawCenteredText("v3.4.0", in: CGRect(x: w - safeR - 72, y: h - safeB - 18, width: 72, height: 20), size: 13, color: UIColor.white.withAlphaComponent(0.75))
+        drawCenteredText("v3.5.0", in: CGRect(x: w - safeR - 72, y: h - safeB - 18, width: 72, height: 20), size: 13, color: UIColor.white.withAlphaComponent(0.75))
     }
 
     private func drawMap(_ ctx: CGContext, w: CGFloat, h: CGFloat) {

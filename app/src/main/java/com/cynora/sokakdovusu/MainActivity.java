@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onSuggestReview() {
+                NotificationHelper.requestPermissionAfterGameplay(MainActivity.this);
                 reviewHelper.maybePromptReview(() -> runOnUiThread(MainActivity.this::hideSystemUI));
             }
 
@@ -123,6 +124,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideSystemUI();
+        NotificationHelper.cancelAllPending(this);
         if (adManager != null) adManager.onResume();
         if (gameView != null) gameView.resumeGame();
     }
@@ -131,6 +133,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         if (gameView != null) gameView.pauseGame();
         if (adManager != null) adManager.onPause();
+        NotificationHelper.scheduleDailyReminders(this);
         super.onPause();
     }
 

@@ -4,6 +4,7 @@ import StoreKit
 final class GameViewController: UIViewController, GameViewDelegate {
     private var gameView: GameView!
     private var adManager: AdManager!
+    private var promptedReviewThisSession = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -59,6 +60,23 @@ final class GameViewController: UIViewController, GameViewDelegate {
     func gameDidRequestReview() {
         if let scene = view.window?.windowScene {
             SKStoreReviewController.requestReview(in: scene)
+        }
+    }
+
+    func gameDidFinishMatch(victory: Bool) {
+        NotificationHelper.shared.requestPermissionAfterGameplay()
+        guard victory, !promptedReviewThisSession else { return }
+        let d = UserDefaults.standard
+        let last = d.double(forKey: "ios_last_review_ts")
+        let now = Date().timeIntervalSince1970
+        // Apple-safe cooldown: 14 days
+        guard last == 0 || (now - last) >= 14 * 24 * 3600 else { return }
+        promptedReviewThisSession = true
+        d.set(now, forKey: "ios_last_review_ts")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            if let scene = self?.view.window?.windowScene {
+                SKStoreReviewController.requestReview(in: scene)
+            }
         }
     }
 
