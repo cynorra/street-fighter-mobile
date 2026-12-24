@@ -802,7 +802,7 @@ public class GameView extends SurfaceView implements SurfaceHolder.Callback, Run
         paint.setTextAlign(Paint.Align.RIGHT);
         paint.setTextSize(viewH * 0.030f);
         paint.setColor(Color.argb(210, 255, 255, 255));
-        canvas.drawText("v3.2.0", viewW - 18f, viewH - 14f, paint);
+        canvas.drawText("v3.3.0", viewW - 18f, viewH - 14f, paint);
     }
 
     private void drawMapScreen(Canvas canvas) {

@@ -1,0 +1,112 @@
+name: iOS Build (Simulator & Signed IPA)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Native iOS (Swift)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      IOS_CERT_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+      IOS_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync Game Assets & Generate Xcode Project
+        run: |
+          mkdir -p ios/Resources
+          rm -rf ios/Resources/game
+          cp -R app/src/main/assets/game ios/Resources/game
+          cd ios
+          sed -i '' "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"${VERSION_CODE}\"/" project.yml
+          xcodegen generate
+
+      - name: Build iOS Simulator app (unsigned verification)
+        if: env.IOS_CERT_BASE64 == '' || env.IOS_PROFILE_BASE64 == ''
+        run: |
+          cd ios
+          xcodebuild -project SokakDovusu.xcodeproj \
+            -scheme SokakDovusu \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package Simulator .app zip
+        if: env.IOS_CERT_BASE64 == '' || env.IOS_PROFILE_BASE64 == ''
+        run: |
+          mkdir -p dist-ios
+          APP_PATH=$(find ios/build -name "SokakDovusu.app" -type d | head -n 1)
+          echo "Found app: $APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist-ios/SokakDovusu-iOS-Simulator-v${{ github.run_number }}.zip"
+
+      - name: Build & Sign Release IPA (if Apple signing secrets configured)
+        if: env.IOS_CERT_BASE64 != '' && env.IOS_PROFILE_BASE64 != ''
+        env:
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain"
+          security create-keychain -p "temp_pass" "$KEYCHAIN_PATH"
+          security default-keychain -s "$KEYCHAIN_PATH"
+          security unlock-keychain -p "temp_pass" "$KEYCHAIN_PATH"
+          echo "$IOS_CERT_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN_PATH" -P "$IOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "temp_pass" "$KEYCHAIN_PATH"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$IOS_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/app.mobileprovision"
+
+          cd ios
+          xcodebuild -project SokakDovusu.xcodeproj \
+            -scheme SokakDovusu \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/SokakDovusu.xcarchive" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            archive
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>$IOS_TEAM_ID</string>
+          </dict>
+          </plist>
+          EOF
+
+          mkdir -p ../dist-ios
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/SokakDovusu.xcarchive" \
+            -exportPath ../dist-ios \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Upload iOS Build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sokak-dovusu-ios-v${{ github.run_number }}
+          path: dist-ios/*
+          retention-days: 30
+          if-no-files-found: error

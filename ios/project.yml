@@ -1,0 +1,53 @@
+name: SokakDovusu
+options:
+  bundleIdPrefix: com.cynora
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.0"
+
+packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
+    from: 11.10.0
+
+targets:
+  SokakDovusu:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+      - path: Resources
+        buildPhase: resources
+        type: folder
+      - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cynora.sokakdovusu
+        PRODUCT_NAME: SokakDovusu
+        MARKETING_VERSION: "3.3.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Info.plist
+        CODE_SIGN_STYLE: Manual
+        ENABLE_BITCODE: NO
+        OTHER_LDFLAGS: "$(inherited) -ObjC"
+    dependencies:
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
+      - sdk: AppTrackingTransparency.framework
+      - sdk: StoreKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: UIKit.framework
+      - sdk: CoreGraphics.framework
+schemes:
+  SokakDovusu:
+    build:
+      targets:
+        SokakDovusu: all
+    archive:
+      config: Release
