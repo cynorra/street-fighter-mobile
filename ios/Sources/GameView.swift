@@ -315,7 +315,7 @@ final class GameView: UIView {
         // One-shot animations play once over their duration; idle and walk loop.
         func once(_ name: String, _ progress: CGFloat) -> (String, Int) {
             let anim = SpriteAtlas.shared.frameCount(b.sprite, anim: name) > 0 ? name : "kick"
-            (anim, Int(max(0, min(0.999, progress)) * CGFloat(SpriteAtlas.shared.frameCount(b.sprite, anim: anim))))
+            return (anim, Int(max(0, min(0.999, progress)) * CGFloat(SpriteAtlas.shared.frameCount(b.sprite, anim: anim))))
         }
         if b.hp <= 0 { return once("die", b.deadTimer / 0.6) }
         if b.hurtTimer > 0 { return once("hurt", 1 - b.hurtTimer / 0.25) }
