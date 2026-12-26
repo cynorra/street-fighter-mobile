@@ -2,7 +2,7 @@ name: iOS Build (Simulator & Signed IPA)
 
 on:
   push:
-    branches: [main]
+    branches: [main, ios-build]
     paths-ignore:
       - "**.md"
   workflow_dispatch:
@@ -14,17 +14,21 @@ concurrency:
 jobs:
   build:
     name: Build Native iOS (Swift)
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 30
 
     env:
       VERSION_CODE: ${{ github.run_number }}
       IOS_CERT_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
-      IOS_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+      IOS_PROFILE_BASE64: ${{ contains(github.event.head_commit.message, '[adhoc]') && secrets.IOS_ADHOC_PROFILE_BASE64 || secrets.IOS_PROVISION_PROFILE_BASE64 }}
+      ADHOC: ${{ contains(github.event.head_commit.message, '[adhoc]') }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n1)/Contents/Developer"
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -73,35 +77,49 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN_PATH" -P "$IOS_CERT_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "temp_pass" "$KEYCHAIN_PATH"
 
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+
+          echo "$IOS_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/app.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/app.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$RUNNER_TEMP/profile.plist")
+          export PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$RUNNER_TEMP/profile.plist")
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          echo "$IOS_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/app.mobileprovision"
+          cp "$RUNNER_TEMP/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
 
           cd ios
-          xcodebuild -project SokakDovusu.xcodeproj \
-            -scheme SokakDovusu \
-            -configuration Release \
-            -archivePath "$RUNNER_TEMP/SokakDovusu.xcarchive" \
-            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
-            archive
+          # Signing goes on the app target only; Swift packages must not receive it.
+          ruby -e '
+            require "xcodeproj"
+            project = Xcodeproj::Project.open("SokakDovusu.xcodeproj")
+            target = project.targets.find { |t| t.name == "SokakDovusu" }
+            target.build_configurations.each do |c|
+              c.build_settings.merge!("CODE_SIGN_STYLE" => "Manual", "DEVELOPMENT_TEAM" => ENV["IOS_TEAM_ID"],
+                "CODE_SIGN_IDENTITY" => "Apple Distribution", "CODE_SIGN_IDENTITY[sdk=iphoneos*]" => "Apple Distribution",
+                "PROVISIONING_PROFILE_SPECIFIER" => ENV["PROFILE_NAME"])
+            end
+            project.save
+          '
+          xcodebuild archive -project SokakDovusu.xcodeproj -scheme SokakDovusu -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/SokakDovusu.xcarchive" \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE "error:" "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -n 60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
 
+          METHOD=app-store-connect
+          if [ "$ADHOC" = "true" ]; then METHOD=release-testing; fi
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>teamID</key>
-            <string>$IOS_TEAM_ID</string>
-          </dict>
-          </plist>
+          <plist version="1.0"><dict>
+            <key>method</key><string>${METHOD}</string>
+            <key>teamID</key><string>${IOS_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.cynora.sokakdovusu</key><string>${PROFILE_NAME}</string></dict>
+          </dict></plist>
           EOF
-
           mkdir -p ../dist-ios
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/SokakDovusu.xcarchive" \
-            -exportPath ../dist-ios \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/SokakDovusu.xcarchive" \
+            -exportPath ../dist-ios -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
 
       - name: Upload iOS Build artifact
         uses: actions/upload-artifact@v4
