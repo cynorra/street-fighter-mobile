@@ -17,7 +17,8 @@ targets:
     deploymentTarget: "15.0"
     sources:
       - path: Sources
-      - path: Resources
+      # Copied as "game": a folder called "Resources" in the bundle breaks code signing.
+      - path: Resources/game
         buildPhase: resources
         type: folder
       - path: Assets.xcassets

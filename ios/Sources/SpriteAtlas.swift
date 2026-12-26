@@ -13,7 +13,7 @@ final class SpriteAtlas {
 
     func arenaImage(named: String) -> UIImage? {
         if let cached = arenas[named] { return cached }
-        guard let url = Bundle.main.url(forResource: named, withExtension: "webp", subdirectory: "Resources/game/arenas"),
+        guard let url = Bundle.main.url(forResource: named, withExtension: "webp", subdirectory: "game/arenas"),
               let data = try? Data(contentsOf: url),
               let img = UIImage(data: data) else { return nil }
         arenas[named] = img
@@ -22,13 +22,13 @@ final class SpriteAtlas {
 
     func sheet(named: String) -> SpriteSheet? {
         if let cached = sheets[named] { return cached }
-        guard let imgUrl = Bundle.main.url(forResource: named, withExtension: "webp", subdirectory: "Resources/game/sprites"),
+        guard let imgUrl = Bundle.main.url(forResource: named, withExtension: "webp", subdirectory: "game/sprites"),
               let data = try? Data(contentsOf: imgUrl),
               let uiImg = UIImage(data: data),
               let cg = uiImg.cgImage else { return nil }
 
         var rects: [CGRect] = []
-        if let jsonUrl = Bundle.main.url(forResource: named, withExtension: "json", subdirectory: "Resources/game/sprites"),
+        if let jsonUrl = Bundle.main.url(forResource: named, withExtension: "json", subdirectory: "game/sprites"),
            let jData = try? Data(contentsOf: jsonUrl),
            let obj = try? JSONSerialization.jsonObject(with: jData) as? [String: Any],
            let fw = obj["frameWidth"] as? Int,
