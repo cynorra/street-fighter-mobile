@@ -58,6 +58,11 @@ protocol GameViewDelegate: AnyObject {
 final class GameView: UIView {
     weak var delegate: GameViewDelegate?
     private var displayLink: CADisplayLink?
+    /// The arena sits in its own layer under the game, so it is not redrawn every frame.
+    let backdrop = UIImageView()
+    private var backdropName = ""
+    /// Android moves in pixels on a screen about 2340 wide; this keeps the same pace in points.
+    private var unit: CGFloat { bounds.width / 2340 }
     private var lastTs: CFTimeInterval = 0
 
     private var screen: GameScreen = .menu
@@ -87,11 +92,21 @@ final class GameView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
-        backgroundColor = .black
+        backgroundColor = .clear
+        isOpaque = false
+        layer.drawsAsynchronously = true
+        backdrop.contentMode = .scaleToFill
+        backdrop.backgroundColor = UIColor(red: 0.14, green: 0.10, blue: 0.22, alpha: 1)
         startLoop()
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // Sharp enough for sprites and far fewer pixels to draw than 3x.
+        contentScaleFactor = min(2, window?.screen.scale ?? 2)
+    }
 
     private func startLoop() {
         displayLink = CADisplayLink(target: self, selector: #selector(tick(_:)))
@@ -114,7 +129,7 @@ final class GameView: UIView {
         currentStage = max(0, min(7, idx))
         wave = 1
         let prof = FighterProfile.roster[PlayerProgress.shared.selectedFighter]
-        player = Brawler(x: bounds.width * 0.2, y: bounds.height * 0.68, hp: prof.maxHp, maxHp: prof.maxHp, damage: prof.damage, speed: prof.speed, sprite: prof.id)
+        player = Brawler(x: bounds.width * 0.2, y: bounds.height * 0.68, hp: prof.maxHp, maxHp: prof.maxHp, damage: prof.damage, speed: prof.speed * unit, sprite: prof.id)
         enemies.removeAll()
         fallen.removeAll()
         pickups.removeAll()
@@ -122,6 +137,10 @@ final class GameView: UIView {
         rage = 25
         combo = 0
         spawnWave()
+        let stage = currentStage % FighterProfile.stageEnemies.count
+        for sprite in [prof.id, FighterProfile.roster[FighterProfile.stageBosses[stage]].id] + FighterProfile.stageEnemies[stage] {
+            _ = SpriteAtlas.shared.frameCount(sprite, anim: "idle")
+        }
         screen = .playing
         delegate?.gameDidToggleBanner(visible: false)
     }
@@ -139,7 +158,7 @@ final class GameView: UIView {
             let e = Brawler(
                 x: bounds.width * 0.72 + CGFloat(i) * 70,
                 y: bounds.height * (0.58 + CGFloat(i % 3) * 0.08),
-                hp: hp, maxHp: hp, damage: dmg, speed: boss ? 160 : 145,
+                hp: hp, maxHp: hp, damage: dmg, speed: (boss ? 205 : 190) * unit,
                 sprite: boss ? bossSprite : FighterProfile.stageEnemies[stage][i % 2],
                 facingRight: false, isBoss: boss
             )
@@ -154,10 +173,12 @@ final class GameView: UIView {
         if player.dashCooldown > 0 { player.dashCooldown -= dt }
         if player.dashTimer > 0 {
             player.dashTimer -= dt
-            player.x += (player.facingRight ? 1 : -1) * player.speed * 2.2 * dt
+            player.x += (player.facingRight ? 1 : -1) * 820 * unit * dt
         } else {
-            player.x += joyDir.x * player.speed * dt
-            player.y += joyDir.y * player.speed * 0.65 * dt
+            if player.attackTimer <= 0 {
+                player.x += joyDir.x * player.speed * dt
+                player.y += joyDir.y * player.speed * 0.62 * dt
+            }
             if abs(joyDir.x) > 0.1 { player.facingRight = joyDir.x > 0 }
         }
         player.moving = player.dashTimer > 0 || hypot(joyDir.x, joyDir.y) > 0.1
@@ -173,7 +194,7 @@ final class GameView: UIView {
             if comboTimer <= 0 { combo = 0 }
         }
         if shockwaveRadius > 0 {
-            shockwaveRadius += 720 * dt
+            shockwaveRadius += 720 * max(0.5, unit * 2) * dt
             if shockwaveRadius > bounds.width * 0.8 { shockwaveRadius = 0 }
         }
         if flashAlpha > 0 { flashAlpha = max(0, flashAlpha - dt * 2.4) }
@@ -195,7 +216,7 @@ final class GameView: UIView {
             } else {
                 enemies[i].aiCooldown -= dt
                 if enemies[i].aiCooldown <= 0 {
-                    enemies[i].aiCooldown = 1.05
+                    enemies[i].aiCooldown = enemies[i].isBoss ? 1.1 : CGFloat.random(in: 1.3...1.9)
                     enemies[i].move = Bool.random() ? "punch" : "kick"
                     enemies[i].moveDuration = 0.36
                     enemies[i].attackTimer = 0.36
@@ -257,6 +278,7 @@ final class GameView: UIView {
     }
 
     private func performAttack(mult: CGFloat, range: CGFloat, isUlti: Bool = false) {
+        guard player.attackTimer <= 0, player.hurtTimer <= 0 else { return }
         if isUlti {
             guard rage >= 100 else { return }
             rage = 0
@@ -331,11 +353,9 @@ final class GameView: UIView {
         let w = rect.width, h = rect.height
 
         let arenaFile = FighterProfile.arenas[currentStage % FighterProfile.arenas.count].file
-        if let bg = SpriteAtlas.shared.arenaImage(named: arenaFile) {
-            bg.draw(in: rect)
-        } else {
-            UIColor(red: 0.14, green: 0.10, blue: 0.22, alpha: 1).setFill()
-            ctx.fill(rect)
+        if backdropName != arenaFile {
+            backdropName = arenaFile
+            backdrop.image = SpriteAtlas.shared.arenaImage(named: arenaFile)
         }
 
         switch screen {

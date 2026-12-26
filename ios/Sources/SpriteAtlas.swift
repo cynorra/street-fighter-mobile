@@ -10,7 +10,8 @@ final class SpriteAtlas {
     func arenaImage(named: String) -> UIImage? {
         if let cached = arenas[named] { return cached }
         guard let url = Bundle.main.url(forResource: named, withExtension: "webp", subdirectory: "game/arenas"),
-              let img = UIImage(contentsOfFile: url.path) else { return nil }
+              let file = UIImage(contentsOfFile: url.path) else { return nil }
+        let img = file.preparingForDisplay() ?? file
         arenas[named] = img
         return img
     }
@@ -19,7 +20,8 @@ final class SpriteAtlas {
         if let cached = sheets[name] { return cached }
         var result: [String: [UIImage]] = [:]
         if let imageURL = Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "game/sprites"),
-           let sheet = UIImage(contentsOfFile: imageURL.path)?.cgImage,
+           let file = UIImage(contentsOfFile: imageURL.path),
+           let sheet = (file.preparingForDisplay() ?? file).cgImage,
            let jsonURL = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "game/sprites"),
            let data = try? Data(contentsOf: jsonURL),
            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

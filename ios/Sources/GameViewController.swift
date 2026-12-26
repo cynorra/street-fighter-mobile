@@ -12,6 +12,9 @@ final class GameViewController: UIViewController, GameViewDelegate {
         gameView = GameView(frame: view.bounds)
         gameView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         gameView.delegate = self
+        gameView.backdrop.frame = view.bounds
+        gameView.backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(gameView.backdrop)
         view.addSubview(gameView)
 
         adManager = AdManager(rootViewController: self)
