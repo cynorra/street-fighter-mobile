@@ -21,6 +21,7 @@ targets:
       - path: Resources/game
         buildPhase: resources
         type: folder
+      - path: Localization
       - path: Assets.xcassets
       - path: PrivacyInfo.xcprivacy
         buildPhase: resources
