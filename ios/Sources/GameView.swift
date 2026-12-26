@@ -21,6 +21,10 @@ struct Brawler {
     var hurtTimer: CGFloat = 0
     var animTime: CGFloat = 0
     var aiCooldown: CGFloat = 0.6
+    var move: String = "punch"
+    var moveDuration: CGFloat = 0.24
+    var moving = false
+    var deadTimer: CGFloat = 0
 }
 
 struct Pickup {
@@ -64,6 +68,7 @@ final class GameView: UIView {
 
     private var player = Brawler(x: 240, y: 460, hp: 120, maxHp: 120, damage: 16, speed: 340, sprite: "kaan")
     private var enemies: [Brawler] = []
+    private var fallen: [Brawler] = []
     private var pickups: [Pickup] = []
     private var sparks: [Spark] = []
     private var rage: CGFloat = 0
@@ -111,6 +116,7 @@ final class GameView: UIView {
         let prof = FighterProfile.roster[PlayerProgress.shared.selectedFighter]
         player = Brawler(x: bounds.width * 0.2, y: bounds.height * 0.68, hp: prof.maxHp, maxHp: prof.maxHp, damage: prof.damage, speed: prof.speed, sprite: prof.id)
         enemies.removeAll()
+        fallen.removeAll()
         pickups.removeAll()
         sparks.removeAll()
         rage = 25
@@ -124,7 +130,8 @@ final class GameView: UIView {
         enemies.removeAll()
         let isBossWave = (wave == maxWaves)
         let count = isBossWave ? 2 : min(4, 2 + wave / 3)
-        let enemySprite = FighterProfile.stageEnemies[currentStage % FighterProfile.stageEnemies.count]
+        let stage = currentStage % FighterProfile.stageEnemies.count
+        let bossSprite = FighterProfile.roster[FighterProfile.stageBosses[stage]].id
         for i in 0..<count {
             let boss = isBossWave && i == 0
             let hp = boss ? (180 + currentStage * 60) : (60 + currentStage * 18 + wave * 6)
@@ -133,7 +140,7 @@ final class GameView: UIView {
                 x: bounds.width * 0.72 + CGFloat(i) * 70,
                 y: bounds.height * (0.58 + CGFloat(i % 3) * 0.08),
                 hp: hp, maxHp: hp, damage: dmg, speed: boss ? 160 : 145,
-                sprite: boss ? "boss_diger_keko" : enemySprite,
+                sprite: boss ? bossSprite : FighterProfile.stageEnemies[stage][i % 2],
                 facingRight: false, isBoss: boss
             )
             enemies.append(e)
@@ -153,6 +160,11 @@ final class GameView: UIView {
             player.y += joyDir.y * player.speed * 0.65 * dt
             if abs(joyDir.x) > 0.1 { player.facingRight = joyDir.x > 0 }
         }
+        player.moving = player.dashTimer > 0 || hypot(joyDir.x, joyDir.y) > 0.1
+        for i in (0..<fallen.count).reversed() {
+            fallen[i].deadTimer += dt
+            if fallen[i].deadTimer > 0.95 { fallen.remove(at: i) }
+        }
         player.x = max(48, min(bounds.width - 48, player.x))
         player.y = max(bounds.height * 0.50, min(bounds.height * 0.86, player.y))
 
@@ -169,19 +181,24 @@ final class GameView: UIView {
         // Update enemies
         for i in enemies.indices {
             enemies[i].animTime += dt
+            enemies[i].moving = false
+            if enemies[i].attackTimer > 0 { enemies[i].attackTimer -= dt }
             if enemies[i].hurtTimer > 0 { enemies[i].hurtTimer -= dt; continue }
             let dx = player.x - enemies[i].x
             let dy = player.y - enemies[i].y
             let dist = hypot(dx, dy)
             enemies[i].facingRight = dx >= 0
             if dist > 68 {
+                enemies[i].moving = true
                 enemies[i].x += (dx / max(1, dist)) * enemies[i].speed * dt
                 enemies[i].y += (dy / max(1, dist)) * enemies[i].speed * 0.65 * dt
             } else {
                 enemies[i].aiCooldown -= dt
                 if enemies[i].aiCooldown <= 0 {
                     enemies[i].aiCooldown = 1.05
-                    enemies[i].attackTimer = 0.25
+                    enemies[i].move = Bool.random() ? "punch" : "kick"
+                    enemies[i].moveDuration = 0.36
+                    enemies[i].attackTimer = 0.36
                     if player.dashTimer <= 0 {
                         player.hp -= enemies[i].damage
                         player.hurtTimer = 0.22
@@ -251,7 +268,9 @@ final class GameView: UIView {
         } else {
             SoundEngine.shared.playHit()
         }
-        player.attackTimer = 0.24
+        player.move = isUlti ? "ulti" : (mult > 1.1 ? "kick" : "punch")
+        player.moveDuration = isUlti ? 0.68 : (mult > 1.1 ? 0.40 : 0.32)
+        player.attackTimer = player.moveDuration
         let baseDmg = Int(CGFloat(player.damage) * mult)
         for i in (0..<enemies.count).reversed() {
             let dx = enemies[i].x - player.x
@@ -270,6 +289,7 @@ final class GameView: UIView {
                 }
                 if enemies[i].hp <= 0 {
                     let dead = enemies.remove(at: i)
+                    fallen.append(dead)
                     PlayerProgress.shared.totalKills += 1
                     if dead.isBoss { PlayerProgress.shared.bossesDefeated += 1 }
                     pickups.append(Pickup(x: dead.x, y: dead.y, isHeart: Int.random(in: 0...4) == 0))
@@ -291,6 +311,20 @@ final class GameView: UIView {
     private var safeB: CGFloat { max(16, safeAreaInsets.bottom + 8) }
 
     // MARK: - Drawing
+    private func animation(of b: Brawler) -> (anim: String, index: Int) {
+        // One-shot animations play once over their duration; idle and walk loop.
+        func once(_ name: String, _ progress: CGFloat) -> (String, Int) {
+            let anim = SpriteAtlas.shared.frameCount(b.sprite, anim: name) > 0 ? name : "kick"
+            (anim, Int(max(0, min(0.999, progress)) * CGFloat(SpriteAtlas.shared.frameCount(b.sprite, anim: anim))))
+        }
+        if b.hp <= 0 { return once("die", b.deadTimer / 0.6) }
+        if b.hurtTimer > 0 { return once("hurt", 1 - b.hurtTimer / 0.25) }
+        if b.attackTimer > 0 { return once(b.move, 1 - b.attackTimer / b.moveDuration) }
+        let anim = b.moving ? "walk" : "idle"
+        let count = max(1, SpriteAtlas.shared.frameCount(b.sprite, anim: anim))
+        return (anim, Int(b.animTime * (b.moving ? 12 : 9)) % count)
+    }
+
     override func draw(_ rect: CGRect) {
         guard let ctx = UIGraphicsGetCurrentContext() else { return }
         buttons.removeAll()
@@ -313,7 +347,10 @@ final class GameView: UIView {
         case .settings: drawSettings(ctx, w: w, h: h)
         case .playing, .paused, .victory, .defeat:
             drawGameplay(ctx, w: w, h: h)
-            if screen != .playing { drawOverlay(ctx, w: w, h: h) }
+            if screen != .playing {
+                buttons.removeAll()
+                drawOverlay(ctx, w: w, h: h)
+            }
         }
 
         if toastTimer > 0 && !toastText.isEmpty {
@@ -336,9 +373,11 @@ final class GameView: UIView {
         drawCenteredText(tr ? "SOKAK DÖVÜŞÜ" : "STREET FIGHT", in: CGRect(x: safeL, y: h * 0.18, width: w * 0.54, height: 64), size: 42, color: .systemYellow)
         drawCenteredText(tr ? "Şehir Efsanesi" : "Urban Brawl", in: CGRect(x: safeL, y: h * 0.34, width: w * 0.54, height: 32), size: 20, color: .white)
 
-        if let hero = SpriteAtlas.shared.frameImage(sheetName: FighterProfile.roster[PlayerProgress.shared.selectedFighter].id, index: 0) {
-            hero.draw(in: CGRect(x: safeL + w * 0.15, y: h * 0.45, width: 120, height: 150))
-        }
+        let heroId = FighterProfile.roster[PlayerProgress.shared.selectedFighter].id
+        let idle = max(1, SpriteAtlas.shared.frameCount(heroId, anim: "idle"))
+        let heroSize = h * 0.52
+        SpriteAtlas.shared.frame(heroId, anim: "idle", index: Int(CACurrentMediaTime() * 9) % idle)?
+            .draw(in: CGRect(x: safeL + w * 0.24 - heroSize / 2, y: h - safeB - heroSize, width: heroSize, height: heroSize))
 
         let bw = min(280, (w - safeL - safeR) * 0.34)
         let bx = w - safeR - bw
@@ -404,7 +443,7 @@ final class GameView: UIView {
             UIColor.black.withAlphaComponent(0.8).setStroke(); path.lineWidth = 2.5; path.stroke()
 
             let portSize = min(cardRect.height * 0.54, cardRect.width * 0.42)
-            if let img = SpriteAtlas.shared.frameImage(sheetName: prof.id, index: 0) {
+            if let img = SpriteAtlas.shared.portrait(prof.id) {
                 img.draw(in: CGRect(x: cardRect.midX - portSize / 2, y: cardRect.minY + 6, width: portSize, height: portSize))
             }
             let nameLabel = unlocked ? prof.displayName(tr: tr) : "🔒 \(prof.displayName(tr: tr)) (\(prof.price)K)"
@@ -512,30 +551,31 @@ final class GameView: UIView {
         // Draw entities sorted by Y
         var list: [(y: CGFloat, isPlayer: Bool, b: Brawler)] = [(player.y, true, player)]
         for e in enemies { list.append((e.y, false, e)) }
+        for e in fallen { list.append((e.y, false, e)) }
         list.sort { $0.y < $1.y }
 
         for item in list {
             let b = item.b
-            let frameIdx = b.attackTimer > 0 ? 12 : Int(b.animTime * 8) % 6
-            let size: CGFloat = b.isBoss ? 145 : 115
-            let drawRect = CGRect(x: b.x - size / 2, y: b.y - size + 16, width: size, height: size)
+            let size = h * 0.34 * (b.isBoss ? 1.18 : 1)
+            let drawRect = CGRect(x: b.x - size / 2, y: b.y - size * 0.9, width: size, height: size)
+            UIColor.black.withAlphaComponent(0.4).setFill()
+            UIBezierPath(ovalIn: CGRect(x: b.x - size * 0.2, y: b.y - 5, width: size * 0.4, height: 10)).fill()
+
+            var alpha: CGFloat = b.dashTimer > 0 ? 0.6 : 1
+            if b.deadTimer > 0.5 { alpha = max(0, 1 - (b.deadTimer - 0.5) / 0.45) }
             ctx.saveGState()
-            if b.dashTimer > 0 { ctx.setAlpha(0.55) }
             if !b.facingRight {
                 ctx.translateBy(x: b.x * 2, y: 0)
                 ctx.scaleBy(x: -1, y: 1)
             }
-            if let img = SpriteAtlas.shared.frameImage(sheetName: b.sprite, index: frameIdx) {
-                img.draw(in: drawRect)
-            } else {
-                (item.isPlayer ? UIColor.systemCyan : UIColor.systemRed).setFill()
-                ctx.fill(drawRect)
-            }
+            let pose = animation(of: b)
+            SpriteAtlas.shared.frame(b.sprite, anim: pose.anim, index: pose.index)?
+                .draw(in: drawRect, blendMode: .normal, alpha: alpha)
             ctx.restoreGState()
 
-            if !item.isPlayer {
+            if !item.isPlayer && b.hp > 0 {
                 let hpRatio = max(0, CGFloat(b.hp) / CGFloat(max(1, b.maxHp)))
-                let bar = CGRect(x: b.x - 32, y: drawRect.minY - 10, width: 64, height: 7)
+                let bar = CGRect(x: b.x - 32, y: drawRect.minY + size * 0.06, width: 64, height: 7)
                 UIColor.black.setFill(); ctx.fill(bar)
                 UIColor.systemRed.setFill(); ctx.fill(CGRect(x: bar.minX, y: bar.minY, width: bar.width * hpRatio, height: bar.height))
             }
