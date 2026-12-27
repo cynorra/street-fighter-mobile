@@ -49,8 +49,8 @@ final class GameViewController: UIViewController, GameViewDelegate {
     func gameDidRequestInvite(code: String) {
         let tr = PlayerProgress.shared.isTurkish
         let msg = tr
-            ? "Sokak Dövüşü: Şehir Efsanesi oynuyorum! Davet kodum: \(code) — İndir: \(AdConfig.appStoreShareUrl)"
-            : "I'm playing Street Fight: Urban Brawl! Invite code: \(code) — Play: \(AdConfig.appStoreShareUrl)"
+            ? "Sokak Dövüşü: Şehir Efsanesi oynuyorum! Davet kodum: \(code)"
+            : "I'm playing Street Fight: Urban Brawl! Invite code: \(code)"
         let avc = UIActivityViewController(activityItems: [msg], applicationActivities: nil)
         if let pop = avc.popoverPresentationController {
             pop.sourceView = view

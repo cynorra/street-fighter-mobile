@@ -380,7 +380,7 @@ final class GameView: UIView {
     }
 
     private func drawMenu(_ ctx: CGContext, w: CGFloat, h: CGFloat) {
-        drawButton(ctx, rect: CGRect(x: safeL, y: safeT, width: 170, height: 42), color: .systemTeal, title: tr ? "DAVET (+200 K)" : "INVITE (+200 K)") {
+        drawButton(ctx, rect: CGRect(x: safeL, y: safeT, width: 170, height: 42), color: .systemTeal, title: tr ? "DAVET ET" : "INVITE") {
             SoundEngine.shared.playClick()
             self.delegate?.gameDidRequestInvite(code: PlayerProgress.shared.inviteCode)
         }
@@ -480,7 +480,7 @@ final class GameView: UIView {
                 self.showToast("+150 K!")
             }
         }
-        drawButton(ctx, rect: CGRect(x: w * 0.22, y: h * 0.54, width: w * 0.56, height: 56), color: .systemTeal, title: tr ? "ARKADAŞINI DAVET ET (+200 K)" : "INVITE FRIENDS (+200 K)") {
+        drawButton(ctx, rect: CGRect(x: w * 0.22, y: h * 0.54, width: w * 0.56, height: 56), color: .systemTeal, title: tr ? "ARKADAŞINI DAVET ET" : "INVITE FRIENDS") {
             self.delegate?.gameDidRequestInvite(code: PlayerProgress.shared.inviteCode)
         }
     }
